@@ -1,118 +1,133 @@
 """
-Genera las texturas del slime (cuerpo + caras). Requiere Pillow:  pip install pillow
+Genera las texturas del slime a partir de la geometria del modelo de Blockbench.
+Cada pixel recibe su color segun su ALTURA REAL en el cuerpo (degradado) y la
+orientacion de su cara respecto a la luz, mas brillos blancos arriba a la izquierda.
+
+Requiere Pillow:  pip install pillow
 Ejecutar desde la raiz del proyecto:  python tools/generar_texturas.py
 
-Las medidas (SIZES / HEIGHTS) deben coincidir con SlimeGodModel.java.
-Textura: 64 x 96.  Cada capa es un cubo w=d=SIZE, h=HEIGHT con texOffs(0, v).
+Genera:
+  slime_god.png        textura en color (slime sin teñir)
+  slime_god_dyed.png   version gris; se multiplica por el color del tinte
+Si existe blockbench/slime.bbmodel, le actualiza la textura incrustada
+para poder seguir editando el modelo en Blockbench.
 """
-import random
+import base64, io, json, math, os, random
 from PIL import Image
 
 OUT = "src/main/resources/assets/slimegod/textures/entity/"
-SIZES = [16, 14, 14, 12, 10, 8]
-HEIGHTS = [4, 2, 2, 2, 2, 1]
-TOTAL_H = sum(HEIGHTS)          # 13
-TEX_W, TEX_H = 64, 96
-BODY_ALPHA = 235
+TEX = 64
 
-# offsets verticales (v) y alturas acumuladas de cada capa
-V, Y0 = [], []
-v = y = 0
-for s, h in zip(SIZES, HEIGHTS):
-    V.append(v); Y0.append(y)
-    v += s + h; y += h
+# (u, v, x0, y0, z0, x1, y1, z1)   -- cubos del cuerpo, en coordenadas de Blockbench (y hacia arriba)
+BODY = [
+    (1, 45,  3, 0, -3,  4, 4, 3),
+    (23, 18, -3, 0, -3,  3, 5, 3),
+    (15, 45, -4, 0, -3, -3, 4, 3),
+    (29, 10, -2, 6, -1,  2, 7, 1),   # cima
+    (25, 13, -3, 5, -2,  3, 6, 2),
+    (47, 23,  4, 0, -2,  5, 2, 2),
+    (39, 50,  4, 2, -1,  5, 3, 1),
+    (29, 49, -5, 0, -2, -4, 2, 2),
+    (45, 50, -5, 2, -1, -4, 3, 1),
+    (13, 20, -4, 4, -2, -3, 5, 2),
+    (3, 20,   3, 4, -2,  4, 5, 2),
+]
+EYES = [(20, 11), (20, 13)]          # uv de los ojos (cada ojo: 1 x 2 pixeles)
+EYE_COLOR = (14, 22, 62, 255)
+HEIGHT = 7.0
 
-def faces(i):
-    """Regiones (x0,y0,x1,y1) de cada cara de la capa i, segun el mapeo UV de Minecraft."""
-    s, h, v = SIZES[i], HEIGHTS[i], V[i]
-    w = d = s
-    return {
-        "top":    (d,         v,     d + w,         v + d),
-        "bottom": (d + w,     v,     d + 2 * w,     v + d),
-        "west":   (0,         v + d, d,             v + d + h),
-        "front":  (d,         v + d, d + w,         v + d + h),
-        "east":   (d + w,     v + d, 2 * d + w,     v + d + h),
-        "back":   (2 * d + w, v + d, 2 * d + 2 * w, v + d + h),
-    }
+LIGHT = (-0.45, 0.75, -0.5)           # arriba, a la izquierda y delante
+_l = math.sqrt(sum(c * c for c in LIGHT)); LIGHT = tuple(c / _l for c in LIGHT)
 
-# ------------------------------------------------------------------ CUERPO
-# Gris con degradado: abajo claro, arriba mas oscuro. El tinte del slime se multiplica encima.
-rng = random.Random(7)
-body = Image.new("RGBA", (TEX_W, TEX_H), (0, 0, 0, 0))
-bp = body.load()
+STOPS = [(0.00, (77, 229, 233)),      # abajo: cian claro
+         (0.35, (79, 200, 240)),
+         (0.65, (88, 165, 246)),
+         (1.00, (104, 142, 250))]     # arriba: azul periwinkle
+WHITE = (238, 250, 255)
 
-def shade(t, top=False):
-    b = 1.0 - 0.22 * t
-    if top:
-        b = min(1.0, b + 0.10)
-    return b
+def lerp(a, b, t): return a + (b - a) * t
+def mix(c1, c2, t): return tuple(lerp(a, b, t) for a, b in zip(c1, c2))
+def clamp(v, lo=0.0, hi=1.0): return max(lo, min(hi, v))
 
-for i in range(len(SIZES)):
-    for name, (x0, y0, x1, y1) in faces(i).items():
-        for py in range(y0, y1):
-            for px in range(x0, x1):
-                if name == "top":
-                    b = shade((Y0[i] + HEIGHTS[i]) / TOTAL_H, True)
-                elif name == "bottom":
-                    b = 0.55
-                else:
-                    r = py - y0
-                    yc = Y0[i] + HEIGHTS[i] - r - 0.5
-                    b = shade(yc / TOTAL_H)
-                b += rng.uniform(-0.025, 0.025)      # ruido de voxel
-                g = max(0, min(255, int(255 * b)))
-                bp[px, py] = (g, g, g, BODY_ALPHA)
-body.save(OUT + "slime_god.png")
+def gradient(y):
+    t = clamp(y / HEIGHT)
+    for (t0, c0), (t1, c1) in zip(STOPS, STOPS[1:]):
+        if t <= t1:
+            return mix(c0, c1, (t - t0) / (t1 - t0))
+    return STOPS[-1][1]
 
-# ------------------------------------------------------------------ CARAS + BRILLOS (sin tinte)
-EYE = (14, 22, 62, 255)
-PINK = (255, 105, 160, 255)
+def face_texels(cube):
+    """Para cada pixel de cada cara: (px, py, centro 3D, normal, ejes de columna/fila, nombre de cara)."""
+    u, v, x0, y0, z0, x1, y1, z1 = cube
+    w, h, d = x1 - x0, y1 - y0, z1 - z0
+    faces = [
+        # nombre, rect(x,y,ancho,alto), normal, eje_col, eje_fila, funcion(c,r)->(x,y,z)
+        ("-x",    (u,             v + d, d, h), (-1, 0, 0), (0, 0, -1), (0, -1, 0), lambda c, r: (x0, y1 - r - .5, z1 - c - .5)),
+        ("front", (u + d,         v + d, w, h), (0, 0, -1), (1, 0, 0),  (0, -1, 0), lambda c, r: (x0 + c + .5, y1 - r - .5, z0)),
+        ("+x",    (u + d + w,     v + d, d, h), (1, 0, 0),  (0, 0, 1),  (0, -1, 0), lambda c, r: (x1, y1 - r - .5, z0 + c + .5)),
+        ("back",  (u + 2 * d + w, v + d, w, h), (0, 0, 1),  (-1, 0, 0), (0, -1, 0), lambda c, r: (x1 - c - .5, y1 - r - .5, z1)),
+        ("up",    (u + d,         v,     w, d), (0, 1, 0),  (1, 0, 0),  (0, 0, -1), lambda c, r: (x0 + c + .5, y1, z1 - r - .5)),
+        ("down",  (u + d + w,     v,     w, d), (0, -1, 0), (1, 0, 0),  (0, 0, 1),  lambda c, r: (x0 + c + .5, y0, z0 + r + .5)),
+    ]
+    for name, (rx, ry, rw, rh), n, ac, ar, pos in faces:
+        for r in range(rh):
+            for c in range(rw):
+                yield rx + c, ry + r, pos(c, r), n, ac, ar, name
 
-def base_overlay():
-    im = Image.new("RGBA", (TEX_W, TEX_H), (0, 0, 0, 0))
-    p = im.load()
-    # brillo en la cara superior de la cima (esquina izquierda)
-    x0, y0, _, _ = faces(5)["top"]
-    for dx in range(1, 4):
-        for dy in range(2, 4):
-            p[x0 + dx, y0 + dy] = (255, 255, 255, 235)
-    p[x0 + 4, y0 + 2] = (255, 255, 255, 200)
-    # franja clara en el borde izquierdo de cada escalon
-    for i in range(0, 5):
-        x0, y0, x1, y1 = faces(i)["top"]
-        for yy in range(y0 + 2, y1 - 2):
-            p[x0, yy] = (255, 255, 255, 140)
-    # brillos en el frente (arriba a la izquierda)
-    for i, cols in ((3, (2, 3)), (4, (1, 2)), (5, (1, 2))):
-        x0, y0, _, _ = faces(i)["front"]
-        for c in cols:
-            p[x0 + c, y0] = (255, 255, 255, 215)
-    return im
+def texel_color(rng, idx, pos, n, name, col, row):
+    x, y, z = pos
+    dot = max(0.0, sum(a * b for a, b in zip(n, LIGHT)))
+    shade = 0.80 + 0.30 * dot if name != "down" else 0.72
+    base = tuple(c * shade for c in gradient(y))
+    # brillo: arriba y a la izquierda
+    spec = clamp((y - 3.5) / 3.5) * clamp((0.5 - x) / 3.5)
+    spec *= {"up": 0.85, "front": 0.60, "-x": 0.45}.get(name, 0.0)
+    if idx == 3 and name == "up" and col <= 1:        # parche blanco en la cima
+        spec = 0.85
+    col_rgb = mix(base, WHITE, clamp(spec, 0, 0.9))
+    j = 1.0 + rng.uniform(-0.02, 0.02)                 # ruido de voxel
+    return tuple(int(clamp(c * j, 0, 255)) for c in col_rgb)
 
-def put_face(im, pixels):
-    """pixels: lista de (col 0..13, fila 0..3, color). Fila 0 = y 4 (abajo) ... fila 3 = y 7 (arriba).
-    Las filas 0-1 caen en la capa 1 y las filas 2-3 en la capa 2 (ambas de 14 de ancho)."""
-    p = im.load()
-    f1 = faces(1)["front"]; f2 = faces(2)["front"]
-    for c, r, col in pixels:
-        if r in (0, 1):
-            p[f1[0] + c, f1[1] + (1 - r)] = col
-        else:
-            p[f2[0] + c, f2[1] + (3 - r)] = col
+def build():
+    rng = random.Random(11)
+    color = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 0))
+    gray = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 0))
+    cp, gp = color.load(), gray.load()
+    painted = {}
+    for idx, cube in enumerate(BODY):
+        for px, py, pos, n, ac, ar, name in face_texels(cube):
+            # columna/fila dentro de la cara para reglas de brillo
+            col = int(round(pos[0] - cube[2] - .5)) if name in ("front", "up", "down") else 0
+            rgb = texel_color(rng, idx, pos, n, name, col, 0)
+            if (px, py) in painted:
+                print("AVISO: pixel repetido", px, py)
+            painted[(px, py)] = 1
+            cp[px, py] = (*rgb, 255)
+            lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+            g = int(255 * min(1.0, lum / 215.0))
+            gp[px, py] = (g, g, g, 255)
+    for (u, v) in EYES:                                # ojos: tira oscura 2 de ancho
+        for dy in range(2):
+            for dx in range(2):
+                cp[u + dx, v + dy] = EYE_COLOR
+                gp[u + dx, v + dy] = EYE_COLOR
+    return color, gray
 
-def rect(c0, c1, r0, r1, col):
-    return [(c, r, col) for c in range(c0, c1 + 1) for r in range(r0, r1 + 1)]
+def to_data_url(img):
+    b = io.BytesIO(); img.save(b, "PNG")
+    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
-neutral = rect(4, 5, 0, 3, EYE) + rect(8, 9, 0, 3, EYE)
-happy = ([(4, 2, EYE), (5, 2, EYE), (3, 1, EYE), (6, 1, EYE)]
-         + [(8, 2, EYE), (9, 2, EYE), (7, 1, EYE), (10, 1, EYE)])
-love = neutral + rect(2, 3, 0, 0, PINK) + rect(10, 11, 0, 0, PINK)
-sleeping = rect(3, 5, 1, 1, EYE) + rect(8, 10, 1, 1, EYE)
-angry = [(3, 3, EYE), (4, 2, EYE), (3, 1, EYE), (10, 3, EYE), (9, 2, EYE), (10, 1, EYE)]
-
-for name, px in (("neutral", neutral), ("happy", happy), ("love", love),
-                 ("sleeping", sleeping), ("angry", angry)):
-    im = base_overlay()
-    put_face(im, px)
-    im.save(OUT + f"face_{name}.png")
-print("texturas generadas")
+if __name__ == "__main__":
+    color, gray = build()
+    os.makedirs(OUT, exist_ok=True)
+    color.save(OUT + "slime_god.png")
+    gray.save(OUT + "slime_god_dyed.png")
+    src = "blockbench/slime.bbmodel"
+    if os.path.exists(src):
+        m = json.load(open(src, encoding="utf-8"))
+        url = to_data_url(color)
+        m["textures"][0]["source"] = url
+        for layer in m["textures"][0].get("layers", []):
+            layer["data_url"] = url
+        json.dump(m, open(src, "w", encoding="utf-8"), ensure_ascii=False)
+    print("texturas generadas")

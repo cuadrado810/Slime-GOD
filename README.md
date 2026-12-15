@@ -1,33 +1,35 @@
-# SLIME GOD — Fase 1.5 (base del proyecto + nuevo aspecto)
+# SLIME GOD — Fase 1.6 (base del proyecto + modelo de Blockbench)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
-## Qué incluye esta fase
+## Qué incluye
 - Estructura modular del proyecto (carpetas separadas para cada sistema futuro).
-- El slime como entidad propia: ~0.5 bloques (tamaño de la cabeza del jugador), azul celeste.
-- **Aspecto (Fase 1.5):** cúpula de vóxeles finos con degradado (más claro abajo), brillos blancos y ojos oscuros rectangulares, basado en la hoja de referencia.
-- **Sistema de caras:** cinco expresiones ya dibujadas (neutral, feliz, cariño, dormido, enfadado). Todavía solo se usa la neutral, con **parpadeo**. Las demás se activarán en la Fase 2.
-- Movimiento **deslizante** (sin rebotes) con deformación del cuerpo, respiración en reposo y efecto gelatina.
+- **El slime con tu modelo de Blockbench** (cúpula de 10 x 7 x 6 píxeles, ojos planos), con degradado cian → azul calculado según la altura real del cuerpo.
+- Movimiento **deslizante** (sin saltos) con deformación del cuerpo, respiración en reposo y efecto gelatina en la punta.
+- **Ojos que parpadean** y miran un poco hacia donde mira el slime.
 - Es tuyo: queda vinculado a su dueño y se guarda con el mundo.
 - Te sigue y, si te alejas mucho (12+ bloques), se **teletransporta** a ti como un lobo.
-- Se puede **teñir** con cualquier tinte (dye) haciendo clic derecho sobre él.
+- Se puede **teñir** con cualquier colorante (clic derecho sobre él). Sin teñir usa la textura en color; teñido usa una versión gris multiplicada por el color del tinte.
 - Ítem **provisional** para invocarlo: *Orbe de invocación* (pestaña creativa "SLIME GOD").
 
 ## Qué probar en el juego
-1. Abre un mundo creativo y coge el Orbe de invocación de la pestaña SLIME GOD.
-2. Clic derecho con el orbe: aparece tu slime. Si lo usas de nuevo, viene a tu lado.
-3. Camina: debe seguirte deslizándose, sin saltitos, aplastándose y alargándose un poco.
-4. Quédate quieto: debe "respirar" suavemente.
-5. Aléjate rápido más de 12 bloques (o usa /tp): debe aparecer a tu lado.
-6. Clic derecho sobre él con un tinte (colorante): cambia de color. Con tinte celeste claro verás el azul de Minecraft.
-7. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
+1. Mundo creativo → coge el Orbe de invocación de la pestaña SLIME GOD → clic derecho: aparece tu slime. Si lo usas de nuevo, viene a tu lado.
+2. Camina: debe seguirte deslizándose y aplastándose/alargándose un poco.
+3. Quédate quieto: debe "respirar", mover la punta y parpadear de vez en cuando.
+4. Aléjate rápido más de 12 bloques (o usa /tp): debe aparecer a tu lado.
+5. Clic derecho sobre él con un colorante: cambia de color.
+6. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
 
-## Notas de esta fase
-- Las texturas se generan con `tools/generar_texturas.py` (no hace falta ejecutarlo para compilar).
-- El color por defecto es un azul algo más vivo (`0x4FB9F7`). Un slime creado con la versión anterior conserva su color antiguo.
-- **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina (útil para pruebas).
+## Notas
+- **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina.
 - Aún no tiene necesidades, habilidades ni interfaz. Esas fases tienen su paquete reservado.
-- Si el slime está en un chunk descargado (muy lejos) y usas el orbe, podría crearse un segundo slime. El método definitivo de obtención resolverá esto.
+- Si el slime está en un chunk descargado (muy lejos) y usas el orbe, podría crearse un segundo slime. El método definitivo de obtención lo resolverá.
+- Un slime creado con versiones anteriores del mod conserva su color antiguo; si no quedó igual, invoca uno nuevo (`/kill` borra el viejo).
+
+## Modificar el modelo o la textura
+- `blockbench/slime.bbmodel`: tu modelo con la textura nueva ya incrustada.
+- `tools/generar_texturas.py`: genera `slime_god.png` y `slime_god_dyed.png` a partir de la geometría (no hace falta ejecutarlo para compilar).
+- Si cambias el modelo en Blockbench, pásamelo y actualizo el código (`SlimeGodModel.java`) y las texturas.
 
 ## Estructura
 ```
@@ -35,14 +37,12 @@ com.slimegod
 ├─ SlimeGodMod            punto de entrada
 ├─ ModEvents              eventos comunes (atributos)
 ├─ registry/              registro de entidades, ítems y pestaña creativa
-├─ entity/                SlimeGodEntity (+ appearance/PetColors: colores y tintes)
+├─ entity/                SlimeGodEntity (+ appearance/: colores, expresiones)
 ├─ item/                  SummonOrbItem (provisional)
 ├─ client/                ClientSetup, model/, render/, animation/ (Fase 6), ui/ (Fase 4)
 └─ pet/                   needs/ (Fase 2), regeneration/ (Fase 3), skills/ (Fase 5)
 ```
 
 ## Cómo compilar
-**Sin instalar nada:** sube todo el contenido de esta carpeta (incluida la carpeta oculta `.github`) a tu repositorio de GitHub.
-En la pestaña **Actions** se compilará solo; al terminar, descarga el artefacto `slimegod-jar`.
-
-**En tu PC:** con JDK 21, ejecuta `./gradlew build`. El `.jar` queda en `build/libs/`.
+**Sin instalar nada:** sube todo el contenido de esta carpeta a tu repositorio de GitHub (la carpeta `.github` ya la tienes). En **Actions** se compilará solo; descarga el artefacto `slimegod-jar`.
+**En tu PC:** con JDK 21, `./gradlew build`. El `.jar` queda en `build/libs/`.

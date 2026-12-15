@@ -15,74 +15,77 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Modelo del slime: una cupula de voxeles hecha de capas apiladas, cada una un poco mas
- * estrecha que la anterior. Las capas se mueven ligeramente distinto (efecto gelatina) y
- * todo el cuerpo se estira/aplasta al moverse.
+ * Modelo del slime, hecho en Blockbench (ver blockbench/slime.bbmodel).
+ * Es una cupula escalonada de 10 x 7 x 6 pixeles con dos ojos planos.
  *
- * El modelo se dibuja a escala 0.5 (ver SlimeGodRenderer): 16 unidades de modelo = 0.5 bloques.
- * Asi los voxeles son el doble de finos que los de Minecraft.
+ * Partes:
+ *  - bottom: la parte baja y los laterales del cuerpo.
+ *  - top:    la punta (dos cubos arriba), que se balancea un poco distinto -> efecto gelatina.
+ *  - eye_left / eye_right: ojos, separados para poder parpadear y, mas adelante, cambiar de expresion.
  *
- * IMPORTANTE: SIZES y HEIGHTS deben coincidir con tools/generar_texturas.py.
- * Textura: 64 x 96. Cada capa usa texOffs(0, v) con v acumulado (size + height).
+ * Las coordenadas de los cubos son las de Blockbench (y hacia arriba); aqui se invierte la Y
+ * porque Minecraft dibuja con la Y hacia abajo y el modelo se ancla al suelo (y = 24).
+ * Textura: 64 x 64 (generada con tools/generar_texturas.py).
  */
 public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     public static final ModelLayerLocation LAYER_LOCATION =
             new ModelLayerLocation(SlimeGodMod.id("slime_god"), "main");
 
-    /** Ancho (= fondo) de cada capa, de abajo arriba. */
-    private static final int[] SIZES = {16, 14, 14, 12, 10, 8};
-    /** Alto de cada capa, de abajo arriba. */
-    private static final int[] HEIGHTS = {4, 2, 2, 2, 2, 1};
-
     private final ModelPart body;
-    private final ModelPart[] layers = new ModelPart[SIZES.length];
+    private final ModelPart top;
+    private final ModelPart eyeLeft;
+    private final ModelPart eyeRight;
 
-    /** Color del tinte (ARGB) de la entidad que se esta dibujando. */
+    /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
-    /** Si es false (capa de la cara) no se aplica el tinte. */
-    private boolean tinted = true;
 
     public SlimeGodModel(ModelPart root) {
         this.body = root.getChild("body");
-        for (int i = 0; i < this.layers.length; i++) {
-            this.layers[i] = this.body.getChild("layer" + i);
-        }
+        this.top = this.body.getChild("top");
+        this.eyeLeft = this.body.getChild("eye_left");
+        this.eyeRight = this.body.getChild("eye_right");
     }
 
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
-        // El cuerpo se ancla en el suelo (y = 24) para que al deformarse se aplaste contra el suelo.
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
 
-        int v = 0;          // desplazamiento vertical en la textura
-        float height = 0.0F; // altura acumulada
-        for (int i = 0; i < SIZES.length; i++) {
-            int s = SIZES[i];
-            int h = HEIGHTS[i];
-            // Las capas se solapan 0.02 para que sus caras no coincidan exactamente (evita parpadeos).
-            float poseY = -height + (i > 0 ? 0.02F : 0.0F);
-            body.addOrReplaceChild("layer" + i,
-                    CubeListBuilder.create().texOffs(0, v)
-                            .addBox(-s / 2.0F, -h, -s / 2.0F, s, h, s),
-                    PartPose.offset(0.0F, poseY, 0.0F));
-            v += s + h;
-            height += h;
-        }
+        // addBox(x, -yAlto, z, ancho, alto, fondo)  con los valores de Blockbench.
+        body.addOrReplaceChild("bottom", CubeListBuilder.create()
+                        .texOffs(1, 45).addBox(3.0F, -4.0F, -3.0F, 1.0F, 4.0F, 6.0F)
+                        .texOffs(23, 18).addBox(-3.0F, -5.0F, -3.0F, 6.0F, 5.0F, 6.0F)
+                        .texOffs(15, 45).addBox(-4.0F, -4.0F, -3.0F, 1.0F, 4.0F, 6.0F)
+                        .texOffs(47, 23).addBox(4.0F, -2.0F, -2.0F, 1.0F, 2.0F, 4.0F)
+                        .texOffs(39, 50).addBox(4.0F, -3.0F, -1.0F, 1.0F, 1.0F, 2.0F)
+                        .texOffs(29, 49).addBox(-5.0F, -2.0F, -2.0F, 1.0F, 2.0F, 4.0F)
+                        .texOffs(45, 50).addBox(-5.0F, -3.0F, -1.0F, 1.0F, 1.0F, 2.0F)
+                        .texOffs(13, 20).addBox(-4.0F, -5.0F, -2.0F, 1.0F, 1.0F, 4.0F)
+                        .texOffs(3, 20).addBox(3.0F, -5.0F, -2.0F, 1.0F, 1.0F, 4.0F),
+                PartPose.ZERO);
 
-        return LayerDefinition.create(mesh, 64, 96);
-    }
+        body.addOrReplaceChild("top", CubeListBuilder.create()
+                        .texOffs(29, 10).addBox(-2.0F, -7.0F, -1.0F, 4.0F, 1.0F, 2.0F)
+                        .texOffs(25, 13).addBox(-3.0F, -6.0F, -2.0F, 6.0F, 1.0F, 4.0F),
+                PartPose.ZERO);
 
-    /** La capa de la cara se dibuja sin tinte (para que el rosa, los brillos, etc. no cambien de color). */
-    public void setTinted(boolean tinted) {
-        this.tinted = tinted;
+        // Ojos: planos de 1 x 2 pixeles justo delante de la cara (z = -3.1), con el pivote en su centro.
+        body.addOrReplaceChild("eye_left",
+                CubeListBuilder.create().texOffs(20, 11).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
+                PartPose.offset(-1.5F, -3.0F, -3.1F));
+        body.addOrReplaceChild("eye_right",
+                CubeListBuilder.create().texOffs(20, 13).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
+                PartPose.offset(1.5F, -3.0F, -3.1F));
+
+        return LayerDefinition.create(mesh, 64, 64);
     }
 
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        this.tint = 0xFF000000 | entity.getColor();
+        // Sin teñir: textura en color sin tinte. Teñido: textura gris x color del tinte.
+        this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | entity.getColor());
 
         // move: 0 = quieto, 1 = a toda velocidad.  idle = lo contrario.
         float move = Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
@@ -96,22 +99,32 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.body.zScale = 1.0F - 0.025F * breathe * idle + 0.14F * move - 0.06F * wave * move;
         this.body.xScale = 1.0F - 0.025F * breathe * idle - 0.04F * move;
 
-        // Mira ligeramente hacia donde mira su cabeza.
+        // Gira un poco el cuerpo hacia donde mira.
         this.body.yRot = Mth.clamp(netHeadYaw, -40.0F, 40.0F) * Mth.DEG_TO_RAD * 0.4F;
 
-        // Efecto gelatina: cuanto mas alta la capa, mas se balancea y, al avanzar, mas se inclina hacia delante (-Z).
-        for (int i = 1; i < this.layers.length; i++) {
-            float t = i / (float) (this.layers.length - 1);
-            this.layers[i].x = Mth.sin(ageInTicks * 0.11F - 0.8F * t) * 0.6F * t * idle;
-            this.layers[i].z = -2.4F * t * move;
-        }
+        // Efecto gelatina: la punta se balancea en reposo y se inclina hacia delante (-Z) al avanzar.
+        this.top.x = Mth.sin(ageInTicks * 0.11F - 0.8F) * 0.25F * idle;
+        this.top.z = -0.9F * move;
+
+        // Ojos: miran ligeramente hacia donde mira la cabeza (siempre dentro de la cara).
+        float lookX = Mth.clamp(netHeadYaw / 40.0F, -1.0F, 1.0F) * 0.45F;
+        float lookY = Mth.clamp(headPitch / 40.0F, -1.0F, 1.0F) * 0.3F;
+        this.eyeLeft.x = -1.5F + lookX;
+        this.eyeRight.x = 1.5F + lookX;
+        this.eyeLeft.y = -3.0F + lookY;
+        this.eyeRight.y = -3.0F + lookY;
+
+        // Parpadeo: cada ~5 s cierra los ojos unos 4 ticks (desfasado por entidad para que no sincronicen).
+        boolean blinking = (entity.tickCount + entity.getId() * 37) % 100 < 4;
+        float eyeOpen = blinking ? 0.12F : 1.0F;
+        this.eyeLeft.yScale = eyeOpen;
+        this.eyeRight.yScale = eyeOpen;
     }
 
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer,
                                int packedLight, int packedOverlay, int color) {
-        int finalColor = this.tinted ? multiply(color, this.tint) : color;
-        this.body.render(poseStack, buffer, packedLight, packedOverlay, finalColor);
+        this.body.render(poseStack, buffer, packedLight, packedOverlay, multiply(color, this.tint));
     }
 
     /** Multiplica dos colores ARGB canal por canal. */

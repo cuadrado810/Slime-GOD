@@ -91,6 +91,11 @@ public class SlimeGodEntity extends TamableAnimal {
         return this.entityData.get(DATA_COLOR);
     }
 
+    /** true si el slime no ha sido teñido (usa su aspecto original en color). */
+    public boolean isUndyed() {
+        return PetColors.isDefault(this.getColor());
+    }
+
     public void setColor(int rgb) {
         this.entityData.set(DATA_COLOR, rgb & 0xFFFFFF);
     }

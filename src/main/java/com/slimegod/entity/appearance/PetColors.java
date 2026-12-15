@@ -4,13 +4,21 @@ import net.minecraft.world.item.DyeColor;
 
 /**
  * Sistema de aspecto: colores del slime.
- * El color por defecto es azul celeste; se cambia dandole un tinte (dye).
+ *
+ * Sin teñir, el slime usa su textura en color (degradado cian -> azul).
+ * Teñido, usa la textura gris multiplicada por el color del tinte.
  */
 public final class PetColors {
-    /** Azul celeste (RGB). */
+    /** Valor que significa "sin teñir" (azul celeste de origen). */
     public static final int DEFAULT_COLOR = 0x4FB9F7;
+    /** Color por defecto de versiones anteriores del mod; se trata igual que "sin teñir". */
+    private static final int LEGACY_DEFAULT_COLOR = 0x5BC8F5;
 
     private PetColors() {}
+
+    public static boolean isDefault(int rgb) {
+        return rgb == DEFAULT_COLOR || rgb == LEGACY_DEFAULT_COLOR;
+    }
 
     /** Color RGB que corresponde a cada tinte de Minecraft. */
     public static int rgb(DyeColor dye) {

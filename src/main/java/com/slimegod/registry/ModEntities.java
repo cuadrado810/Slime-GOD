@@ -12,11 +12,11 @@ public class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, SlimeGodMod.MOD_ID);
 
-    // Tamano: aproximadamente la cabeza del jugador (0.5 bloques).
+    // Tamano: 10 x 7 pixeles del modelo de Blockbench (0.62 x 0.44 bloques).
     public static final DeferredHolder<EntityType<?>, EntityType<SlimeGodEntity>> SLIME_GOD =
             ENTITY_TYPES.register("slime_god", () ->
                     EntityType.Builder.of(SlimeGodEntity::new, MobCategory.CREATURE)
-                            .sized(0.5F, 0.42F)
+                            .sized(0.62F, 0.44F)
                             .clientTrackingRange(10)
                             .build("slime_god"));
 }
