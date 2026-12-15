@@ -16,7 +16,7 @@ public class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<SlimeGodEntity>> SLIME_GOD =
             ENTITY_TYPES.register("slime_god", () ->
                     EntityType.Builder.of(SlimeGodEntity::new, MobCategory.CREATURE)
-                            .sized(0.5F, 0.45F)
+                            .sized(0.5F, 0.42F)
                             .clientTrackingRange(10)
                             .build("slime_god"));
 }

@@ -8,7 +8,7 @@ import net.minecraft.world.item.DyeColor;
  */
 public final class PetColors {
     /** Azul celeste (RGB). */
-    public static final int DEFAULT_COLOR = 0x5BC8F5;
+    public static final int DEFAULT_COLOR = 0x4FB9F7;
 
     private PetColors() {}
 

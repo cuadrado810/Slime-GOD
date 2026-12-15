@@ -1,6 +1,7 @@
 package com.slimegod.entity;
 
 import com.slimegod.entity.appearance.PetColors;
+import com.slimegod.entity.appearance.SlimeExpression;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -92,6 +93,14 @@ public class SlimeGodEntity extends TamableAnimal {
 
     public void setColor(int rgb) {
         this.entityData.set(DATA_COLOR, rgb & 0xFFFFFF);
+    }
+
+    /**
+     * Expresion que muestra el slime. De momento siempre neutral;
+     * en la Fase 2 dependera de sus necesidades y su estado de animo.
+     */
+    public SlimeExpression getExpression() {
+        return SlimeExpression.NEUTRAL;
     }
 
     @Override

@@ -1,10 +1,12 @@
-# SLIME GOD — Fase 1 (base del proyecto)
+# SLIME GOD — Fase 1.5 (base del proyecto + nuevo aspecto)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
 ## Qué incluye esta fase
 - Estructura modular del proyecto (carpetas separadas para cada sistema futuro).
-- El slime como entidad propia: ~0.5 bloques (tamaño de la cabeza del jugador), azul celeste, semitransparente.
+- El slime como entidad propia: ~0.5 bloques (tamaño de la cabeza del jugador), azul celeste.
+- **Aspecto (Fase 1.5):** cúpula de vóxeles finos con degradado (más claro abajo), brillos blancos y ojos oscuros rectangulares, basado en la hoja de referencia.
+- **Sistema de caras:** cinco expresiones ya dibujadas (neutral, feliz, cariño, dormido, enfadado). Todavía solo se usa la neutral, con **parpadeo**. Las demás se activarán en la Fase 2.
 - Movimiento **deslizante** (sin rebotes) con deformación del cuerpo, respiración en reposo y efecto gelatina.
 - Es tuyo: queda vinculado a su dueño y se guarda con el mundo.
 - Te sigue y, si te alejas mucho (12+ bloques), se **teletransporta** a ti como un lobo.
@@ -21,6 +23,8 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 7. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
 
 ## Notas de esta fase
+- Las texturas se generan con `tools/generar_texturas.py` (no hace falta ejecutarlo para compilar).
+- El color por defecto es un azul algo más vivo (`0x4FB9F7`). Un slime creado con la versión anterior conserva su color antiguo.
 - **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina (útil para pruebas).
 - Aún no tiene necesidades, habilidades ni interfaz. Esas fases tienen su paquete reservado.
 - Si el slime está en un chunk descargado (muy lejos) y usas el orbe, podría crearse un segundo slime. El método definitivo de obtención resolverá esto.
