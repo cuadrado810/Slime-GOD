@@ -1,0 +1,8 @@
+{
+  "itemGroup.slimegod": "SLIME GOD",
+  "item.slimegod.summon_orb": "Summoning Orb (temporary)",
+  "entity.slimegod.slime_god": "Slime God",
+  "message.slimegod.summon.spawned": "Your slime has appeared.",
+  "message.slimegod.summon.teleported": "Your slime comes back to your side.",
+  "message.slimegod.summon.other_dimension": "Your slime is in another dimension."
+}

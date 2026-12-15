@@ -1,0 +1,218 @@
+package com.slimegod.entity;
+
+import com.slimegod.entity.appearance.PetColors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.UUID;
+
+/**
+ * La mascota slime.
+ *
+ * Esta clase solo contiene lo basico de la entidad. Los sistemas futuros
+ * (necesidades, habilidades, regeneracion...) iran en el paquete "pet"
+ * para no convertir esta clase en un archivo gigante.
+ */
+public class SlimeGodEntity extends TamableAnimal {
+
+    private static final EntityDataAccessor<Integer> DATA_COLOR =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+
+    public SlimeGodEntity(EntityType<? extends SlimeGodEntity> type, Level level) {
+        super(type, level);
+        this.setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.3D)
+                .add(Attributes.FOLLOW_RANGE, 32.0D)
+                // Sube escalones de 1 bloque deslizandose, sin saltar.
+                .add(Attributes.STEP_HEIGHT, 1.0D);
+    }
+
+    // ------------------------------------------------------------------
+    // IA basica
+    // ------------------------------------------------------------------
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+        // Igual que un lobo: te sigue y, si te alejas mucho (12+ bloques), se teletransporta a ti.
+        this.goalSelector.addGoal(1, new FollowOwnerGoal(this, 1.3D, 5.0F, 2.0F));
+        this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.6D));
+        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+    }
+
+    // ------------------------------------------------------------------
+    // Datos sincronizados y guardado
+    // ------------------------------------------------------------------
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
+    }
+
+    public int getColor() {
+        return this.entityData.get(DATA_COLOR);
+    }
+
+    public void setColor(int rgb) {
+        this.entityData.set(DATA_COLOR, rgb & 0xFFFFFF);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("SlimeColor", this.getColor());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("SlimeColor")) {
+            this.setColor(tag.getInt("SlimeColor"));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Interaccion: tintes
+    // ------------------------------------------------------------------
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+
+        if (stack.getItem() instanceof DyeItem dye && this.isOwnedBy(player)) {
+            int newColor = PetColors.rgb(dye.getDyeColor());
+            if (newColor == this.getColor()) {
+                return InteractionResult.PASS;
+            }
+            if (!this.level().isClientSide) {
+                this.setColor(newColor);
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            this.getX(), this.getY() + 0.3D, this.getZ(), 8, 0.25D, 0.2D, 0.25D, 0.02D);
+                }
+                this.playSound(SoundEvents.SLIME_SQUISH, 0.8F, 1.3F);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        return super.mobInteract(player, hand);
+    }
+
+    // ------------------------------------------------------------------
+    // Proteccion provisional (Fase 1)
+    // ------------------------------------------------------------------
+
+    /**
+     * PROVISIONAL: hasta la Fase 3 (derrota y regeneracion) el slime es totalmente
+     * inmune al dano, para que nunca se pierda la mascota mientras probamos.
+     * Solo el comando /kill puede eliminarlo (util para pruebas).
+     */
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        if (source.is(DamageTypes.GENERIC_KILL)) {
+            return super.isInvulnerableTo(source);
+        }
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Si cayera al vacio, vuelve junto a su dueno.
+        if (!this.level().isClientSide && this.getY() < this.level().getMinBuildHeight() - 32) {
+            LivingEntity owner = this.getOwner();
+            if (owner != null) {
+                this.moveTo(owner.getX(), owner.getY(), owner.getZ(), this.getYRot(), this.getXRot());
+                this.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                this.fallDistance = 0.0F;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Detalles de comportamiento
+    // ------------------------------------------------------------------
+
+    @Override
+    public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob otherParent) {
+        return null; // No se reproduce.
+    }
+
+    @Override
+    public boolean isFood(ItemStack stack) {
+        return false; // La comida se definira en la Fase 2 (necesidades).
+    }
+
+    /** Se desliza: sin sonido de pasos. */
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.SLIME_HURT_SMALL;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.SLIME_DEATH_SMALL;
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+
+    /** Busca el slime cargado de un jugador en todas las dimensiones. */
+    public static SlimeGodEntity findOwnedSlime(MinecraftServer server, UUID ownerId) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof SlimeGodEntity slime
+                        && slime.isAlive()
+                        && ownerId.equals(slime.getOwnerUUID())) {
+                    return slime;
+                }
+            }
+        }
+        return null;
+    }
+}
