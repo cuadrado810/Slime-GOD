@@ -15,24 +15,64 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Modelo del slime, hecho en Blockbench (ver blockbench/slime.bbmodel).
- * Es una cupula escalonada de 10 x 7 x 6 pixeles con dos ojos planos.
+ * Modelo del slime: un ENJAMBRE de cubitos de 1 pixel que forman el cuerpo de tu modelo de Blockbench
+ * (ver blockbench/slime.bbmodel). Cada cubito es una pieza independiente, asi que despues podran
+ * dispersarse (derrota) o recolocarse en otra forma (transformaciones).
  *
- * Partes:
- *  - bottom: la parte baja y los laterales del cuerpo.
- *  - top:    la punta (dos cubos arriba), que se balancea un poco distinto -> efecto gelatina.
- *  - eye_left / eye_right: ojos, separados para poder parpadear y, mas adelante, cambiar de expresion.
+ * Los datos de los cubitos (posicion, rotacion, fase) estan en SwarmData.java, que genera
+ * tools/generar_texturas.py junto con el atlas de colores: el cubito i usa el bloque i + 1 del atlas.
+ * El bloque 0 es el color de los ojos.
  *
- * Las coordenadas de los cubos son las de Blockbench (y hacia arriba); aqui se invierte la Y
+ * Los ojos son dos planos aparte (para parpadear) justo delante de la cara frontal, que esta formada
+ * por cubitos "quietos" (sin temblor ni giro) para que la cara se vea plana.
+ *
+ * Las coordenadas de los datos son las de Blockbench (y hacia arriba); aqui se invierte la Y
  * porque Minecraft dibuja con la Y hacia abajo y el modelo se ancla al suelo (y = 24).
- * Textura: 64 x 64 (generada con tools/generar_texturas.py).
  */
 public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     public static final ModelLayerLocation LAYER_LOCATION =
             new ModelLayerLocation(SlimeGodMod.id("slime_god"), "main");
 
+    // ---- Ajustes del enjambre (se pueden tocar sin miedo) ----
+    /** Cuanto tiembla cada cubito (en pixeles). 0 = nada. */
+    private static final float JITTER = 0.07F;
+    /** Cuanto gira cada cubito alrededor de su rotacion base (radianes). */
+    private static final float SHIMMER = 0.10F;
+
+    // ---- Atlas de color: bloques de 8 x 4 pixeles, 16 por fila (igual que tools/generar_texturas.py) ----
+    private static final int ATLAS_COLS = 16;
+    private static final int BLOCK_W = 8;
+    private static final int BLOCK_H = 4;
+
+    // ---- Datos de los cubitos, leidos de SwarmData ----
+    private static final int COUNT = SwarmData.VOXELS.length;
+    private static final int TEX_W = ATLAS_COLS * BLOCK_W;
+    private static final int TEX_H = ((COUNT + 1 + ATLAS_COLS - 1) / ATLAS_COLS) * BLOCK_H;
+    private static final float[] X = new float[COUNT];
+    private static final float[] Y = new float[COUNT];
+    private static final float[] Z = new float[COUNT];
+    private static final boolean[] CALM = new boolean[COUNT];
+    private static final float[] PHASE = new float[COUNT];
+    private static final float[] RX = new float[COUNT];
+    private static final float[] RY = new float[COUNT];
+    private static final float[] RZ = new float[COUNT];
+
+    static {
+        for (int i = 0; i < COUNT; i++) {
+            String[] t = SwarmData.VOXELS[i].split(" ");
+            X[i] = Float.parseFloat(t[0]);
+            Y[i] = Float.parseFloat(t[1]);
+            Z[i] = Float.parseFloat(t[2]);
+            CALM[i] = t[3].equals("1");
+            PHASE[i] = Float.parseFloat(t[4]);
+            RX[i] = Float.parseFloat(t[5]);
+            RY[i] = Float.parseFloat(t[6]);
+            RZ[i] = Float.parseFloat(t[7]);
+        }
+    }
+
     private final ModelPart body;
-    private final ModelPart top;
+    private final ModelPart[] voxels = new ModelPart[COUNT];
     private final ModelPart eyeLeft;
     private final ModelPart eyeRight;
 
@@ -43,7 +83,10 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
     public SlimeGodModel(ModelPart root) {
         this.body = root.getChild("body");
-        this.top = this.body.getChild("top");
+        ModelPart swarm = this.body.getChild("swarm");
+        for (int i = 0; i < COUNT; i++) {
+            this.voxels[i] = swarm.getChild("v" + i);
+        }
         this.eyeLeft = this.body.getChild("eye_left");
         this.eyeRight = this.body.getChild("eye_right");
     }
@@ -53,40 +96,33 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         PartDefinition root = mesh.getRoot();
 
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
+        PartDefinition swarm = body.addOrReplaceChild("swarm", CubeListBuilder.create(), PartPose.ZERO);
 
-        // addBox(x, -yAlto, z, ancho, alto, fondo)  con los valores de Blockbench.
-        body.addOrReplaceChild("bottom", CubeListBuilder.create()
-                        .texOffs(1, 45).addBox(3.0F, -4.0F, -3.0F, 1.0F, 4.0F, 6.0F)
-                        .texOffs(23, 18).addBox(-3.0F, -5.0F, -3.0F, 6.0F, 5.0F, 6.0F)
-                        .texOffs(15, 45).addBox(-4.0F, -4.0F, -3.0F, 1.0F, 4.0F, 6.0F)
-                        .texOffs(47, 23).addBox(4.0F, -2.0F, -2.0F, 1.0F, 2.0F, 4.0F)
-                        .texOffs(39, 50).addBox(4.0F, -3.0F, -1.0F, 1.0F, 1.0F, 2.0F)
-                        .texOffs(29, 49).addBox(-5.0F, -2.0F, -2.0F, 1.0F, 2.0F, 4.0F)
-                        .texOffs(45, 50).addBox(-5.0F, -3.0F, -1.0F, 1.0F, 1.0F, 2.0F)
-                        .texOffs(13, 20).addBox(-4.0F, -5.0F, -2.0F, 1.0F, 1.0F, 4.0F)
-                        .texOffs(3, 20).addBox(3.0F, -5.0F, -2.0F, 1.0F, 1.0F, 4.0F),
-                PartPose.ZERO);
-
-        body.addOrReplaceChild("top", CubeListBuilder.create()
-                        .texOffs(29, 10).addBox(-2.0F, -7.0F, -1.0F, 4.0F, 1.0F, 2.0F)
-                        .texOffs(25, 13).addBox(-3.0F, -6.0F, -2.0F, 6.0F, 1.0F, 4.0F),
-                PartPose.ZERO);
+        for (int i = 0; i < COUNT; i++) {
+            int block = i + 1;   // el bloque 0 es de los ojos
+            int u = (block % ATLAS_COLS) * BLOCK_W;
+            int v = (block / ATLAS_COLS) * BLOCK_H;
+            swarm.addOrReplaceChild("v" + i,
+                    CubeListBuilder.create().texOffs(u, v).addBox(-0.5F, -0.5F, -0.5F, 1.0F, 1.0F, 1.0F),
+                    PartPose.offsetAndRotation(X[i], -Y[i], Z[i], RX[i], RY[i], RZ[i]));
+        }
 
         // Ojos: planos de 1 x 2 pixeles justo delante de la cara (z = -3.1), con el pivote en su centro.
+        // Usan el bloque 0 del atlas (oscuro).
         body.addOrReplaceChild("eye_left",
-                CubeListBuilder.create().texOffs(20, 11).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
+                CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
                 PartPose.offset(-1.5F, -3.0F, -3.1F));
         body.addOrReplaceChild("eye_right",
-                CubeListBuilder.create().texOffs(20, 13).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
+                CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
                 PartPose.offset(1.5F, -3.0F, -3.1F));
 
-        return LayerDefinition.create(mesh, 64, 64);
+        return LayerDefinition.create(mesh, TEX_W, TEX_H);
     }
 
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        // Sin teñir: textura en color sin tinte. Teñido: textura gris x color del tinte (algo aclarado,
+        // Sin teñir: atlas en color sin tinte. Teñido: atlas gris x color del tinte (algo aclarado,
         // para que abajo quede claro y arriba oscuro, con el mismo color).
         this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | lighten(entity.getColor(), 0.22F));
 
@@ -105,9 +141,34 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         // Gira un poco el cuerpo hacia donde mira.
         this.body.yRot = Mth.clamp(netHeadYaw, -40.0F, 40.0F) * Mth.DEG_TO_RAD * 0.4F;
 
-        // Efecto gelatina: la punta se balancea en reposo y se inclina hacia delante (-Z) al avanzar.
-        this.top.x = Mth.sin(ageInTicks * 0.11F - 0.8F) * 0.25F * idle;
-        this.top.z = -0.9F * move;
+        // Efecto gelatina: la parte alta se balancea en reposo y se inclina hacia delante (-Z) al avanzar.
+        float sway = Mth.sin(ageInTicks * 0.11F - 0.8F) * 0.25F * idle;
+        float lean = 0.9F * move;
+
+        for (int i = 0; i < COUNT; i++) {
+            ModelPart part = this.voxels[i];
+            float up = Mth.clamp((Y[i] - 3.5F) / 3.0F, 0.0F, 1.0F);   // 0 en la parte baja, 1 arriba del todo
+            float x = X[i] + sway * up;
+            float y = Y[i];
+            float z = Z[i] - lean * up;
+
+            if (!CALM[i]) {
+                // Cada cubito tiembla y gira un poco por su cuenta: aspecto de enjambre vivo.
+                float w = ageInTicks * 0.12F + PHASE[i];
+                x += Mth.sin(w) * JITTER;
+                y += Mth.sin(w * 1.3F + 1.7F) * JITTER * 0.8F;
+                z += Mth.cos(w * 0.9F) * JITTER;
+                part.xRot = RX[i] + Mth.sin(w * 0.7F) * SHIMMER;
+                part.yRot = RY[i] + Mth.sin(w * 1.1F + 1.0F) * SHIMMER;
+                part.zRot = RZ[i] + Mth.cos(w * 0.8F) * SHIMMER;
+                // Al avanzar, una ondulacion recorre el cuerpo de atras hacia delante.
+                y += Mth.sin(limbSwing * 0.7F - Z[i] * 0.9F) * 0.10F * move;
+            }
+
+            part.x = x;
+            part.y = -y;
+            part.z = z;
+        }
 
         // Ojos: miran ligeramente hacia donde mira la cabeza (siempre dentro de la cara).
         float lookX = Mth.clamp(netHeadYaw / 40.0F, -1.0F, 1.0F) * 0.45F;

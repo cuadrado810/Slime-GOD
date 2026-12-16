@@ -1,10 +1,11 @@
-# SLIME GOD — Fase 1.7 (base del proyecto + modelo de Blockbench)
+# SLIME GOD — Fase 1.8 (enjambre de cubitos)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
 ## Qué incluye
 - Estructura modular del proyecto (carpetas separadas para cada sistema futuro).
 - **El slime con tu modelo de Blockbench** (cúpula de 10 x 7 x 6 píxeles, ojos planos), con degradado cian → azul calculado según la altura real del cuerpo.
+- **Enjambre de cubitos (Fase 1.8):** el cuerpo está hecho de 288 cubitos de 1 píxel, cada uno una pieza independiente que tiembla y gira un poco. La cara frontal y la base están formadas por cubitos quietos para que la cara se vea plana. Esto prepara la derrota (dispersión) y las transformaciones.
 - Movimiento **deslizante** (sin saltos) con deformación del cuerpo, respiración en reposo y efecto gelatina en la punta.
 - **Ojos que parpadean** y miran un poco hacia donde mira el slime.
 - Es tuyo: queda vinculado a su dueño y se guarda con el mundo.
@@ -27,9 +28,12 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 - Si el slime está en un chunk descargado (muy lejos) y usas el orbe, podría crearse un segundo slime. El método definitivo de obtención lo resolverá.
 - Un slime creado con versiones anteriores del mod conserva su color antiguo; si no quedó igual, invoca uno nuevo (`/kill` borra el viejo).
 
+## Ajustar el enjambre
+En `SlimeGodModel.java`, arriba: `JITTER` (cuánto tiembla cada cubito) y `SHIMMER` (cuánto gira). Ponlos a 0 para un cuerpo completamente fijo.
+
 ## Modificar el modelo o la textura
 - `blockbench/slime.bbmodel`: tu modelo con la textura nueva ya incrustada.
-- `tools/generar_texturas.py`: genera `slime_god.png` y `slime_god_dyed.png` a partir de la geometría (no hace falta ejecutarlo para compilar).
+- `tools/generar_texturas.py`: genera los atlas de color (`slime_god*.png`) y `SwarmData.java` (los datos de cada cubito) a partir de la geometría del modelo. No hace falta ejecutarlo para compilar.
 - Si cambias el modelo en Blockbench, pásamelo y actualizo el código (`SlimeGodModel.java`) y las texturas.
 
 ## Estructura

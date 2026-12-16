@@ -1,0 +1,199 @@
+# PROJECT_STATUS — SLIME GOD
+
+Documento para continuar el desarrollo en una conversación nueva sin explicar todo desde cero.
+Refleja el estado del proyecto en la versión **Fase 1.8 (enjambre de cubitos)**.
+Todo lo que aparece aquí ocurrió realmente en el desarrollo; lo que **no** se ha podido comprobar está marcado como tal.
+
+---
+
+## 0. Cómo usar este documento en una conversación nueva
+
+Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.8.zip`** (o el proyecto actual). Después di, por ejemplo:
+"Estoy desarrollando el mod SLIME GOD. Lee PROJECT_STATUS.md: ahí está todo. Continuamos desde el siguiente paso."
+
+Reglas de trabajo que el usuario pidió desde el principio (respétalas):
+1. Desarrollo **por fases**, comprobando cada una antes de continuar. No crear todo de golpe.
+2. Arquitectura **modular y ampliable**: sistemas separados (mascota, necesidades, personalidad, animaciones, habilidades, interfaz). Nada de un archivo enorme.
+3. **No implementar mecánicas que el usuario no ha definido** y **no inventar detalles importantes sin consultarle antes**.
+4. Explicar los pasos con claridad: el usuario **no tiene experiencia programando mods**.
+5. Entregar los archivos **completos** e indicar dónde va cada uno.
+6. Prioridad: estabilidad. Comprobar errores y compatibilidad entre sistemas.
+7. Idioma de trabajo: **español**.
+
+---
+
+## 1. Datos del proyecto y del entorno
+
+| Dato | Valor |
+|---|---|
+| Nombre | SLIME GOD (id del mod: `slimegod`, paquete `com.slimegod`) |
+| Minecraft | Java **1.21.1** |
+| Loader | **NeoForge 21.1.268** (plantilla oficial MDK 1.21.1 con ModDevGradle `2.0.150`) |
+| Mappings | Mojang + Parchment `2024.11.17` |
+| Gradle / Java | Gradle 9.2.1 (wrapper incluido) / JDK 21 |
+| Versión del mod | `0.1.0` (`gradle.properties`) |
+| Repositorio | `https://github.com/cuadrado810/Slime-GOD` |
+| Sistema del usuario | **Windows** |
+| Salida de la compilación | `slimegod-0.1.0.jar` (artefacto `slimegod-jar` de GitHub Actions) |
+
+**Cómo se trabaja (importante):**
+- Claude **no puede compilar ni ejecutar el juego** (el entorno de Claude no accede al servidor Maven de NeoForge). Solo puede comprobar sintaxis Java con `javac` sin dependencias y generar vistas previas aproximadas.
+- El usuario **compila en GitHub Actions**: sube el contenido del ZIP al repositorio con la web de GitHub (Add file → Upload files → Commit changes), espera el ✅ en la pestaña Actions y descarga el artefacto `slimegod-jar`. Si sale ❌, pega el texto del error y se corrige.
+- El usuario copia el `.jar` a la carpeta `mods` de Minecraft (Claude le indicó `%appdata%\.minecraft\mods`) y juega con el perfil de NeoForge.
+- **Trampa conocida:** al subir archivos a GitHub, los archivos que una versión nueva **elimina no se borran solos** del repositorio. Hay que decirle al usuario cuáles borrar a mano (⋯ → Delete file). Esto ya causó un fallo de compilación (ver §6).
+- La carpeta oculta `.github` no se subió con el arrastre en Windows; el usuario creó `.github/workflows/build.yml` a mano en la web de GitHub. Si se vuelve a subir el ZIP, ese archivo no hace falta reemplazarlo.
+- Las imágenes/modelos los genera Claude **por código** (Python + Pillow). El usuario aporta modelos hechos en **Blockbench**.
+
+---
+
+## 2. Visión del mod (resumen del documento de concepto del usuario)
+
+Mod de una **mascota slime** compañera del jugador, con personalidad, necesidades, animaciones y evolución. "El compañero definitivo de Minecraft".
+
+- **Apariencia:** identidad propia (referencias: Slime Rancher y Rimuru Tempest). Movimiento **deslizante**, no rebotando; deformación del cuerpo al moverse. Animaciones variadas y naturales.
+- **Mascota:** un solo slime por jugador, persistente y vinculado a su dueño. **Método de obtención definitivo: sin decidir.**
+- **Interfaz:** Shift + clic derecho sobre el slime abre una GUI de gestión (características, evolución, árbol de habilidades).
+- **Árbol de habilidades:** progresivo, con especializaciones: A) apoyo, B) ataque a distancia, C) cuerpo a cuerpo, D) movilidad, E) defensivo (ampliable). Debe poder añadirse habilidades sin tocar el código principal. Las especializaciones deben diferenciarse en comportamiento y, posiblemente, apariencia. El usuario quiere además que el slime pueda **transformarse en diferentes cosas** en la fase de habilidades.
+- **Necesidades (sencillas, sin IA compleja ni memoria de eventos):** hambre, afecto, juego. Influyen en estadísticas, animaciones y comportamiento (contento → afectuoso y obediente; hambre → menos activo y obedece peor; poca atención → menos entusiasmado; contento → se acerca solo). **No debe ser una carga pesada** y **el slime nunca abandona al jugador**.
+- **Inmortal pero no invulnerable:** con vida 0 se dispersa en fragmentos gelatinosos; el núcleo desaparece; inactivo durante un cooldown; el núcleo reaparece; los fragmentos vuelven hacia él (como bolitas metálicas hacia un imán) y se reagrupa. Nunca muere de forma definitiva.
+- **Hoja de referencia visual** que aportó el usuario (`Hoja_de_referencia_del_slime_voxel.png`): slime de vóxeles azul con degradado, ojos rectangulares oscuros; expresiones: neutral, feliz (^ ^), cariño (mejillas rosas + corazones), dormido (– – con "zZ"), enfadado (> <), alerta ("!!"); animaciones: reposo, deslizamiento, comiendo, feliz, recibiendo daño, durmiendo; secuencia de derrota y resurrección con **cubitos**. El usuario dijo que no la tomáramos "a rajatabla" (tiene fallos).
+- **Decisiones del usuario sobre el aspecto:** azul celeste por defecto; se puede teñir con un colorante; tamaño ≈ cabeza del jugador (luego aceptó que su modelo fuera algo más grande); si se aleja mucho, se teletransporta como un lobo.
+- **Efecto de partículas (estilo mod Skin Deep):** el usuario quiere que el slime esté **siempre** hecho de fragmentos/cubitos, para que la transición a transformaciones futuras se vea mejor y para que el movimiento sea más "slime" y redondo. Claude lo implementa por su cuenta (no se ha visto ni copiado el código de Skin Deep).
+
+---
+
+## 3. Qué está implementado (Fase 1.8)
+
+| Funcionalidad | Estado |
+|---|---|
+| Entidad `slime_god` propia, tipo `TamableAnimal`, dueño guardado en NBT | Implementado |
+| Ítem provisional "Orbe de invocación" (pestaña creativa "SLIME GOD") | Implementado |
+| Sigue al dueño y se **teletransporta** si se aleja mucho (`FollowOwnerGoal`, igual que un lobo; el umbral en Minecraft es de unos 12 bloques, dato de memoria no verificado) | Implementado |
+| Movimiento deslizante (sin saltos; sube escalones de 1 bloque) | Implementado |
+| Tamaño/hitbox 0,62 × 0,44 bloques (modelo de 10 × 7 × 6 píxeles) | Implementado |
+| Modelo del usuario (Blockbench) como **enjambre de 288 cubitos** de 1 píxel | Implementado (**no probado en el juego**, ver §5) |
+| Animación procedural: respiración, aplastarse/alargarse al avanzar, ondulación, inclinación de la parte alta, temblor y giro por cubito | Implementado |
+| Ojos planos separados: **parpadeo** (~cada 5 s) y mirada leve hacia donde mira el slime | Implementado |
+| Degradado de color calculado por altura real (cian abajo → azul violáceo arriba) + brillos blancos arriba a la izquierda | Implementado |
+| **Teñido** con colorantes (clic derecho del dueño): conserva degradado (oscuro arriba, claro abajo, mismo color) y brillos | Implementado |
+| **Cubo de agua** (clic derecho del dueño) devuelve al color base; el cubo no se gasta | Implementado |
+| Persistencia del color y del dueño al salir/entrar del mundo | Implementado |
+| Protección provisional: **inmune a todo daño** excepto `/kill` | Implementado (provisional) |
+| Si cae al vacío, vuelve junto a su dueño | Implementado |
+| Sin sonido de pasos (se desliza); sonidos de slime pequeño al recibir daño/morir | Implementado |
+| Traducciones: `en_us` y `es_es` (+ copias `es_mx`, `es_ar`, `es_cl`, `es_uy`, `es_ve`) | Implementado |
+| Enum `SlimeExpression` (NEUTRAL, HAPPY, LOVE, SLEEPING, ANGRY) y `getExpression()` | **Solo el esqueleto**: siempre devuelve NEUTRAL, no se muestra ninguna otra cara |
+
+---
+
+## 4. Archivos y clases
+
+Raíz del repositorio:
+
+| Archivo | Para qué sirve |
+|---|---|
+| `build.gradle`, `settings.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`, `gradle/wrapper/*` | Configuración de Gradle (de la plantilla MDK oficial; solo se editó `gradle.properties`: id, nombre, versión, grupo). |
+| `.github/workflows/build.yml` | Workflow "Compilar mod": Java 21, `./gradlew build`, sube `build/libs/*.jar` como artefacto `slimegod-jar`. |
+| `src/main/templates/META-INF/neoforge.mods.toml` | Metadatos del mod (plantilla con variables de `gradle.properties`). |
+| `README.md` | Resumen y lista de pruebas para el usuario. |
+| `PROJECT_STATUS.md` | Este documento. |
+| `blockbench/slime.bbmodel` | Modelo del usuario (con la textura incrustada actualizada por el script). |
+| `tools/generar_texturas.py` | Genera los atlas de color y `SwarmData.java`. Requiere Pillow. **No se ejecuta al compilar**; hay que ejecutarlo y subir el resultado si cambia el modelo. |
+
+Código Java (`src/main/java/com/slimegod/`):
+
+| Clase | Función |
+|---|---|
+| `SlimeGodMod` | Punto de entrada `@Mod`; registra entidades, ítems y pestaña; `id(path)` crea `ResourceLocation`. |
+| `ModEvents` | Evento común: registra los atributos de la entidad (`EntityAttributeCreationEvent`). |
+| `registry/ModEntities` | Registra `slime_god` (`MobCategory.CREATURE`, tamaño 0,62 × 0,44, seguimiento de cliente 10). |
+| `registry/ModItems` | Registra `summon_orb` (apila 1, rareza RARE). |
+| `registry/ModCreativeTabs` | Pestaña creativa "SLIME GOD" (icono: el orbe). |
+| `entity/SlimeGodEntity` | La mascota: IA, datos sincronizados (color), guardado NBT, interacción (tintes, cubo de agua), protección provisional, `findOwnedSlime(...)`. |
+| `entity/appearance/PetColors` | Color por defecto (`0x4FB9F7` = "sin teñir"), tabla DyeColor → RGB, `isDefault()` (trata también el color antiguo `0x5BC8F5` como sin teñir). |
+| `entity/appearance/SlimeExpression` | Enum de expresiones (aún sin uso real). |
+| `item/SummonOrbItem` | Orbe provisional: crea el slime del jugador o trae el existente a su lado. |
+| `client/ClientSetup` | Registra capa de modelo y renderizador (solo cliente). |
+| `client/model/SlimeGodModel` | Modelo/animación: 288 `ModelPart` (uno por cubito) + 2 ojos. Lee `SwarmData`. Constantes `JITTER` y `SHIMMER` ajustables. |
+| `client/model/SwarmData` | **GENERADO** por el script: una línea por cubito `"x y z quieto fase rotX rotY rotZ"`. No editar a mano. |
+| `client/render/SlimeGodRenderer` | Renderizador (`MobRenderer`); elige textura en color (sin teñir) o gris (teñido); añade la capa de brillos. |
+| `client/render/SlimeGodHighlightLayer` | Capa que dibuja los brillos blancos sin tinte encima del slime teñido. |
+| `client/animation`, `client/ui`, `pet/needs`, `pet/regeneration`, `pet/skills` | **Solo `package-info.java`**: carpetas reservadas para las fases futuras. Sin lógica. |
+
+Recursos (`src/main/resources/assets/slimegod/`):
+- `textures/entity/slime_god.png` — atlas de color (128 × 76).
+- `textures/entity/slime_god_dyed.png` — atlas gris con degradado (se multiplica por el tinte).
+- `textures/entity/slime_god_highlight.png` — atlas solo de brillos (blanco con alfa).
+- `textures/item/summon_orb.png`, `models/item/summon_orb.json` — ítem.
+- `lang/*.json` — traducciones.
+
+---
+
+## 5. Qué funciona y qué se ha comprobado de verdad
+
+**Confirmado por el usuario en el juego** (con capturas o con su informe):
+- Compila en GitHub Actions y el mod carga (versiones 1.x anteriores).
+- El slime aparece con el orbe, **camina sin saltar**, **se teletransporta** al alejarse y **cambia de color** con colorantes (informe sobre la Fase 1).
+- Con el modelo de Blockbench (Fase 1.6): se ve el degradado y el slime en el juego (capturas). El brillo se aprecia a la **izquierda** de la cima en la captura, como se pretendía (el usuario no lo comentó expresamente).
+- La Fase 1.7 (degradado al teñir, brillos conservados, cubo de agua): tras recibirla el usuario respondió "perfecto". **No se vieron capturas** ni se confirmó una a una cada función (sobre todo el cubo de agua y la capa de brillos).
+
+**NO comprobado:**
+- **La Fase 1.8 (enjambre de cubitos) no se ha compilado ni visto en el juego.** Solo pasó la comprobación de sintaxis de Claude y una vista previa aproximada.
+- Rendimiento con varios slimes (cada slime dibuja 288 piezas + 2 ojos; no medido).
+- Comportamiento en servidor multijugador.
+- Cruce de dimensiones y chunks descargados (ver §6).
+
+---
+
+## 6. Errores conocidos y limitaciones
+
+1. **Fase 1.8 sin probar.** Posibles problemas: error de compilación, cubitos mal colocados/colores mal asignados (si el orden de bloques del atlas no coincide), huecos visibles, ojos tapados por cubitos, temblor excesivo o demasiado leve.
+2. **Un slime por jugador no está garantizado:** `SummonOrbItem` busca el slime solo entre entidades **cargadas**. Si el slime está en un chunk descargado, el orbe crea otro. Pendiente hasta definir el método de obtención definitivo.
+3. **No sigue entre dimensiones:** si el dueño cambia de dimensión, el slime se queda. El orbe avisa "está en otra dimensión". Comportamiento no decidido por el usuario.
+4. **Inmunidad total provisional** (ver §7): no es el comportamiento final. `/kill` lo elimina y entonces el orbe crea uno nuevo.
+5. **Teñido sin cambio de matiz:** sin teñir el degradado cambia de tono (cian → azul violáceo); teñido solo varía la luminosidad del mismo color. Es una limitación de multiplicar una textura gris por un color.
+6. **Mipmaps:** el atlas usa bloques de color de 8 × 4 píxeles; a gran distancia el mipmapping de Minecraft podría mezclar colores vecinos. No se ha observado ni descartado.
+7. **Sin semitransparencia:** el slime es opaco (en versiones antiguas era translúcido; se abandonó al usar el modelo del usuario).
+8. **El efecto de enjambre no tiene LOD:** se dibuja completo a cualquier distancia.
+9. **Incidente ya resuelto:** la versión 1.6 falló al compilar porque en el repositorio quedó el archivo viejo `SlimeGodFaceLayer.java` (de la 1.5). El usuario lo borró a mano. Recordar siempre avisar qué archivos borrar.
+10. **Fase 1.8 no elimina ningún archivo** respecto a la 1.7 (solo reemplaza las tres texturas de `textures/entity/` y el código del modelo, y añade `SwarmData.java`).
+
+---
+
+## 7. Decisiones técnicas tomadas
+
+- **Base de entidad:** `TamableAnimal` (dueño, teletransporte y seguimiento ya resueltos), `MobCategory.CREATURE`, `setPersistenceRequired()`, sin reproducción (`getBreedOffspring` devuelve `null`, `isFood` devuelve `false` hasta la Fase 2).
+- **IA actual:** `FloatGoal`, `FollowOwnerGoal(1.3, 5, 2)`, `WaterAvoidingRandomStrollGoal(0.6)`, `LookAtPlayerGoal`, `RandomLookAroundGoal`. Atributos: vida 20, velocidad 0,3, `FOLLOW_RANGE` 32, `STEP_HEIGHT` 1,0.
+- **Inmunidad provisional:** `isInvulnerableTo` devuelve `true` salvo `DamageTypes.GENERIC_KILL`, hasta implementar la derrota/regeneración (Fase 3).
+- **Obtención provisional:** `SummonOrbItem` (no se consume). **El método definitivo está sin decidir; consultar al usuario.**
+- **Registro:** `DeferredRegister` de NeoForge; eventos con `@EventBusSubscriber` sin indicar bus (la versión detecta el bus sola).
+- **Modelo del usuario:** cúpula escalonada de 10 × 7 × 6 px, 11 cubos + 2 ojos planos de 1 × 2 px a `z = -3,1`. Coordenadas de Blockbench con y hacia arriba; en Java se invierte la Y y el modelo se ancla al suelo (`PartPose.offset(0, 24, 0)`).
+- **Enjambre:** una celda de 1 px = un cubito = un `ModelPart` (288). Cada cubito usa un **bloque de color uniforme de 8 × 4 px** de un atlas (16 bloques por fila; el cubito `i` usa el bloque `i + 1`; el bloque 0 son los ojos). Cubitos **"quietos"** (cara frontal y capa de la base): sin temblor ni giro, para que la cara sea plana y los ojos se vean. El resto tiembla (`JITTER`) y gira (`SHIMMER`) con una fase propia.
+- **Tres atlas** con la misma disposición: color (sin teñir, con brillos), gris (para teñir, degradado 1,0 → 0,5 de abajo arriba) y brillos (blanco con alfa).
+- **Teñido:** textura gris × color del tinte aclarado un 22 % (`lighten`), más capa de brillos blancos sin tinte (`SlimeGodHighlightLayer`, `RenderType.entityTranslucent`, misma geometría). El "sin teñir" es un valor centinela (`PetColors.DEFAULT_COLOR`); el cubo de agua lo restaura.
+- **Parpadeo:** se escala en Y los dos ojos a 0,12 durante 4 de cada 100 ticks, desfasado con `entity.getId()`.
+- **Generación de texturas por código:** `tools/generar_texturas.py` contiene la tabla de cubos del modelo (`BODY`) y crea texturas y `SwarmData.java` de forma determinista (semillas fijas). Si el modelo de Blockbench cambia, hay que actualizar esa tabla.
+- **APIs de 1.21.1 que se usan y compilaron correctamente** (por el historial de compilaciones): `renderToBuffer(..., int color)`, `RenderLayer.render(...)`, `RenderType.entityTranslucent/entityTranslucentCull`, `PartPose.offsetAndRotation`, `ModelPart` con `x/y/z/xRot/yRot/zRot/xScale/yScale/zScale` públicos, `InteractionResult.sidedSuccess`, `DeferredRegister.Items`.
+
+---
+
+## 8. Pendiente (no implementado)
+
+Por fases, según el plan acordado con el usuario:
+
+- **Fase 1.8 (actual):** que el usuario la compile y la pruebe; ajustar `JITTER`/`SHIMMER` y arreglar lo que salga.
+- **Fase 2 — Necesidades y afecto:** hambre, afecto y juego; cómo afectan al comportamiento y a las estadísticas; activar las expresiones (`SlimeExpression`) y definir cómo cambian los ojos (los actuales son una tira de 1 × 2 px; habrá que decidir cómo dibujar feliz/enfadado/dormido/cariño). Símbolos flotantes (corazones, "zZ", "!!") como partículas.
+- **Fase 3 — Derrota y regeneración:** la secuencia de dispersión de cubitos, núcleo que desaparece/reaparece, cooldown e inactividad, reagrupamiento. **Reutiliza los cubitos del enjambre** (por eso el enjambre se hizo antes). Sustituye la inmunidad provisional.
+- **Fase 4 — Interfaz:** pantalla de gestión con Shift + clic derecho.
+- **Fase 5 — Árbol de habilidades y especializaciones:** sistema base ampliable y una rama cada vez; **transformaciones** del slime.
+- **Fase 6 — Animaciones extra y pulido:** alegría, comer, jugar, daño, etc.
+- **Sin decidir, hay que consultar al usuario:** método de obtención definitivo del slime; comportamiento entre dimensiones; qué comidas acepta; cómo se acaricia y a qué se juega; qué ritmo tienen las necesidades; qué hace cada especialización.
+- **Otros pendientes técnicos:** garantizar un slime por jugador con datos guardados en el mundo (`SavedData`); LOD/rendimiento del enjambre si hace falta; sonidos propios; posible semitransparencia; ítem/receta definitivos; sistema para añadir habilidades sin tocar el código principal.
+
+---
+
+## 9. Siguiente paso recomendado
+
+1. **Validar la Fase 1.8** con el usuario: que suba el ZIP, compile y pruebe. Pedir capturas y estas comprobaciones: se ve el cuerpo completo sin huecos, la cara plana con ojos visibles, parpadea, se desliza y se deforma, el teñido con degradado y brillo, el cubo de agua, y si el rendimiento es normal. Si sale un error de compilación, pedir el texto del paso "Compilar".
+2. Ajustar el aspecto del enjambre según sus comentarios (temblor, giro, tamaño de cubitos si quiere uno más fino —aviso: dividir el cubito a medio píxel multiplica por 8 las piezas—).
+3. **Antes de la Fase 2, hacer preguntas de diseño al usuario** (comida, caricias, juego, ritmo de necesidades, método de obtención) en vez de inventarlas, y proponer un primer alcance pequeño: p. ej. solo hambre + expresiones, probar, y luego afecto y juego.

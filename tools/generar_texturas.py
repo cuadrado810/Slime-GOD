@@ -6,10 +6,16 @@ orientacion de su cara respecto a la luz, mas brillos blancos arriba a la izquie
 Requiere Pillow:  pip install pillow
 Ejecutar desde la raiz del proyecto:  python tools/generar_texturas.py
 
-Genera:
-  slime_god.png            textura en color (slime sin teñir), con brillos incluidos
-  slime_god_dyed.png       version gris con degradado (oscuro arriba, claro abajo); se multiplica por el tinte
-  slime_god_highlight.png  solo los brillos, en blanco con transparencia; se dibuja encima del slime teñido
+El slime se dibuja como un ENJAMBRE de cubitos de 1 pixel (uno por cada celda del cuerpo del modelo).
+Cada cubito tiene su propio bloque de color en un atlas.
+
+Genera (en src/main/resources/assets/slimegod/textures/entity/):
+  slime_god.png            atlas en color (slime sin teñir), con brillos incluidos
+  slime_god_dyed.png       atlas gris con degradado (oscuro arriba, claro abajo); se multiplica por el tinte
+  slime_god_highlight.png  atlas con solo los brillos (blanco con transparencia); se dibuja encima del teñido
+y el codigo:
+  src/main/java/com/slimegod/client/model/SwarmData.java   posiciones y datos de cada cubito (GENERADO)
+y, si existe blockbench/slime.bbmodel, le incrusta la textura 64x64 del modelo original.
 Si existe blockbench/slime.bbmodel, le actualiza la textura incrustada
 para poder seguir editando el modelo en Blockbench.
 """
@@ -129,22 +135,103 @@ def build():
                 gp[u + dx, v + dy] = EYE_COLOR
     return color, gray, glow
 
+# ---------------------------------------------------------------- ENJAMBRE
+ATLAS_COLS = 16          # bloques por fila
+BLOCK_W, BLOCK_H = 8, 4  # cada cubito usa un bloque de color uniforme de 8 x 4 pixeles
+DIRS = {"-x": (-1, 0, 0), "+x": (1, 0, 0), "down": (0, -1, 0), "up": (0, 1, 0), "front": (0, 0, -1), "back": (0, 0, 1)}
+
+def body_cells():
+    cells = set()
+    for (_u, _v, x0, y0, z0, x1, y1, z1) in BODY:
+        for x in range(x0, x1):
+            for y in range(y0, y1):
+                for z in range(z0, z1):
+                    cells.add((x, y, z))
+    return cells
+
+def build_swarm():
+    rng = random.Random(21)
+    cells = body_cells()
+    voxels = []
+    for (x, y, z) in sorted(cells, key=lambda c: (c[1], c[2], c[0])):
+        exposed = [n for n, d in DIRS.items() if (x + d[0], y + d[1], z + d[2]) not in cells]
+        # normal del cubito = suma de sus caras expuestas
+        nx = sum(DIRS[n][0] for n in exposed); ny = sum(DIRS[n][1] for n in exposed); nz = sum(DIRS[n][2] for n in exposed)
+        ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+        n = (nx / ln, ny / ln, nz / ln) if ln > 0 else (0.0, 0.0, 0.0)
+        name = max(exposed, key=lambda k: DIRS[k][0] * n[0] + DIRS[k][1] * n[1] + DIRS[k][2] * n[2]) if exposed else "interior"
+        cx, cy, cz = x + .5, y + .5, z + .5
+        ycol = cy + (.5 if n[1] > .5 else 0.0)                 # los de arriba toman el color de la cara superior
+        if exposed:
+            shade = face_shade(n, name)
+            base = tuple(c * shade for c in gradient(ycol))
+            spec = specular(0, (cx, ycol, cz), name, 0)
+            if y == 6 and name == "up" and cx < 0:             # parche blanco de la cima
+                spec = 0.85
+        else:
+            base = tuple(c * 0.80 for c in gradient(ycol)); spec = 0.0
+        rgb = mix(base, WHITE, spec)
+        j = 1.0 + rng.uniform(-0.03, 0.03)
+        rgb = tuple(int(clamp(c * j, 0, 255)) for c in rgb)
+        gray = gray_value(rng, n if exposed else (0, 1, 0), name if exposed else "front", ycol)
+        calm = ("front" in exposed) or y == 0                  # cara frontal y base: quietas
+        if calm:
+            rx = ry = rz = 0.0
+        else:
+            rx, ry, rz = (rng.uniform(-.14, .14) for _ in range(3))
+        voxels.append(dict(pos=(cx, cy, cz), rgb=rgb, gray=gray, glow=int(255 * spec * 0.85),
+                           calm=1 if calm else 0, phase=rng.uniform(0, 2 * math.pi), rot=(rx, ry, rz)))
+    total = len(voxels) + 1                                    # bloque 0 = ojos
+    rows = (total + ATLAS_COLS - 1) // ATLAS_COLS
+    size = (ATLAS_COLS * BLOCK_W, rows * BLOCK_H)
+    atlases = [Image.new("RGBA", size, (0, 0, 0, 0)) for _ in range(3)]
+    pix = [a.load() for a in atlases]
+    def block(k, colors):
+        bx, by = (k % ATLAS_COLS) * BLOCK_W, (k // ATLAS_COLS) * BLOCK_H
+        for img, col in zip(pix, colors):
+            if col is None:
+                continue
+            for dy in range(BLOCK_H):
+                for dx in range(BLOCK_W):
+                    img[bx + dx, by + dy] = col
+    block(0, [EYE_COLOR, EYE_COLOR, None])                     # ojos: oscuros; sin brillo
+    for i, v in enumerate(voxels):
+        gv = v["gray"]
+        block(i + 1, [(*v["rgb"], 255), (gv, gv, gv, 255), (255, 255, 255, v["glow"]) if v["glow"] > 10 else None])
+    return atlases, voxels
+
+def write_swarm_java(voxels):
+    lines = []
+    for v in voxels:
+        x, y, z = v["pos"]; rx, ry, rz = v["rot"]
+        lines.append(f'        "{x:.1f} {y:.1f} {z:.1f} {v["calm"]} {v["phase"]:.2f} {rx:.2f} {ry:.2f} {rz:.2f}"')
+    src = ("package com.slimegod.client.model;\n\n"
+           "/**\n * GENERADO por tools/generar_texturas.py. No editar a mano.\n *\n"
+           " * Un cubito por linea: \"x y z quieto fase rotX rotY rotZ\"\n"
+           " * (x, y, z = centro en coordenadas de Blockbench, y hacia arriba; quieto: 1 = no tiembla ni gira).\n"
+           " * El cubito numero i usa el bloque de color i + 1 del atlas (el bloque 0 son los ojos).\n */\n"
+           "final class SwarmData {\n    private SwarmData() {}\n\n"
+           "    static final String[] VOXELS = {\n" + ",\n".join(lines) + "\n    };\n}\n")
+    open("src/main/java/com/slimegod/client/model/SwarmData.java", "w", encoding="utf-8").write(src)
+
 def to_data_url(img):
     b = io.BytesIO(); img.save(b, "PNG")
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
 if __name__ == "__main__":
-    color, gray, glow = build()
+    color64, _gray64, _glow64 = build()                # textura 64x64 del modelo original (solo para Blockbench)
+    (atlas_color, atlas_gray, atlas_glow), voxels = build_swarm()
     os.makedirs(OUT, exist_ok=True)
-    color.save(OUT + "slime_god.png")
-    gray.save(OUT + "slime_god_dyed.png")
-    glow.save(OUT + "slime_god_highlight.png")
+    atlas_color.save(OUT + "slime_god.png")
+    atlas_gray.save(OUT + "slime_god_dyed.png")
+    atlas_glow.save(OUT + "slime_god_highlight.png")
+    write_swarm_java(voxels)
     src = "blockbench/slime.bbmodel"
     if os.path.exists(src):
         m = json.load(open(src, encoding="utf-8"))
-        url = to_data_url(color)
+        url = to_data_url(color64)
         m["textures"][0]["source"] = url
         for layer in m["textures"][0].get("layers", []):
             layer["data_url"] = url
         json.dump(m, open(src, "w", encoding="utf-8"), ensure_ascii=False)
-    print("texturas generadas")
+    print("cubitos:", len(voxels), " atlas:", atlas_color.size)
