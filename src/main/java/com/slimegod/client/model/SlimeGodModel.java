@@ -38,6 +38,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
+    /** Si es false, se dibuja sin tinte (lo usa la capa de brillos). */
+    private boolean tintEnabled = true;
 
     public SlimeGodModel(ModelPart root) {
         this.body = root.getChild("body");
@@ -84,8 +86,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        // Sin teñir: textura en color sin tinte. Teñido: textura gris x color del tinte.
-        this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | entity.getColor());
+        // Sin teñir: textura en color sin tinte. Teñido: textura gris x color del tinte (algo aclarado,
+        // para que abajo quede claro y arriba oscuro, con el mismo color).
+        this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | lighten(entity.getColor(), 0.22F));
 
         // move: 0 = quieto, 1 = a toda velocidad.  idle = lo contrario.
         float move = Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
@@ -121,10 +124,26 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.eyeRight.yScale = eyeOpen;
     }
 
+    public void setTintEnabled(boolean enabled) {
+        this.tintEnabled = enabled;
+    }
+
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer,
                                int packedLight, int packedOverlay, int color) {
-        this.body.render(poseStack, buffer, packedLight, packedOverlay, multiply(color, this.tint));
+        int finalColor = this.tintEnabled ? multiply(color, this.tint) : color;
+        this.body.render(poseStack, buffer, packedLight, packedOverlay, finalColor);
+    }
+
+    /** Mezcla un color RGB con blanco (amount 0 = igual, 1 = blanco). */
+    private static int lighten(int rgb, float amount) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        r += (int) ((255 - r) * amount);
+        g += (int) ((255 - g) * amount);
+        b += (int) ((255 - b) * amount);
+        return (r << 16) | (g << 8) | b;
     }
 
     /** Multiplica dos colores ARGB canal por canal. */

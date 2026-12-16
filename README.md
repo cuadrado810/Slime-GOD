@@ -1,4 +1,4 @@
-# SLIME GOD — Fase 1.6 (base del proyecto + modelo de Blockbench)
+# SLIME GOD — Fase 1.7 (base del proyecto + modelo de Blockbench)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
@@ -9,7 +9,8 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 - **Ojos que parpadean** y miran un poco hacia donde mira el slime.
 - Es tuyo: queda vinculado a su dueño y se guarda con el mundo.
 - Te sigue y, si te alejas mucho (12+ bloques), se **teletransporta** a ti como un lobo.
-- Se puede **teñir** con cualquier colorante (clic derecho sobre él). Sin teñir usa la textura en color; teñido usa una versión gris multiplicada por el color del tinte.
+- Se puede **teñir** con cualquier colorante (clic derecho sobre él). Teñido conserva el degradado (oscuro arriba, claro abajo, del mismo color) y los brillos blancos.
+- **Clic derecho con un cubo de agua** (lleno) sobre el slime: vuelve a su color base. El cubo no se gasta.
 - Ítem **provisional** para invocarlo: *Orbe de invocación* (pestaña creativa "SLIME GOD").
 
 ## Qué probar en el juego
@@ -17,7 +18,7 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 2. Camina: debe seguirte deslizándose y aplastándose/alargándose un poco.
 3. Quédate quieto: debe "respirar", mover la punta y parpadear de vez en cuando.
 4. Aléjate rápido más de 12 bloques (o usa /tp): debe aparecer a tu lado.
-5. Clic derecho sobre él con un colorante: cambia de color.
+5. Clic derecho sobre él con un colorante: cambia de color. Con un cubo de agua: vuelve al azul base.
 6. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
 
 ## Notas

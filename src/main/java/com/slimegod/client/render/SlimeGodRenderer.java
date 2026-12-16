@@ -15,6 +15,7 @@ public class SlimeGodRenderer extends MobRenderer<SlimeGodEntity, SlimeGodModel>
 
     public SlimeGodRenderer(EntityRendererProvider.Context context) {
         super(context, new SlimeGodModel(context.bakeLayer(SlimeGodModel.LAYER_LOCATION)), 0.4F);
+        this.addLayer(new SlimeGodHighlightLayer(this));
     }
 
     @Override

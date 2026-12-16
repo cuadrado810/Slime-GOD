@@ -7,8 +7,9 @@ Requiere Pillow:  pip install pillow
 Ejecutar desde la raiz del proyecto:  python tools/generar_texturas.py
 
 Genera:
-  slime_god.png        textura en color (slime sin teñir)
-  slime_god_dyed.png   version gris; se multiplica por el color del tinte
+  slime_god.png            textura en color (slime sin teñir), con brillos incluidos
+  slime_god_dyed.png       version gris con degradado (oscuro arriba, claro abajo); se multiplica por el tinte
+  slime_god_highlight.png  solo los brillos, en blanco con transparencia; se dibuja encima del slime teñido
 Si existe blockbench/slime.bbmodel, le actualiza la textura incrustada
 para poder seguir editando el modelo en Blockbench.
 """
@@ -74,54 +75,70 @@ def face_texels(cube):
             for c in range(rw):
                 yield rx + c, ry + r, pos(c, r), n, ac, ar, name
 
-def texel_color(rng, idx, pos, n, name, col, row):
-    x, y, z = pos
+def face_shade(n, name):
     dot = max(0.0, sum(a * b for a, b in zip(n, LIGHT)))
-    shade = 0.80 + 0.30 * dot if name != "down" else 0.72
-    base = tuple(c * shade for c in gradient(y))
-    # brillo: arriba y a la izquierda
+    return 0.80 + 0.30 * dot if name != "down" else 0.72
+
+def specular(idx, pos, name, col):
+    """Cantidad de brillo (0..0.9): arriba y a la izquierda."""
+    x, y, z = pos
     spec = clamp((y - 3.5) / 3.5) * clamp((0.5 - x) / 3.5)
     spec *= {"up": 0.85, "front": 0.60, "-x": 0.45}.get(name, 0.0)
     if idx == 3 and name == "up" and col <= 1:        # parche blanco en la cima
         spec = 0.85
-    col_rgb = mix(base, WHITE, clamp(spec, 0, 0.9))
+    return clamp(spec, 0, 0.9)
+
+def texel_color(rng, idx, pos, n, name, col, row):
+    base = tuple(c * face_shade(n, name) for c in gradient(pos[1]))
+    col_rgb = mix(base, WHITE, specular(idx, pos, name, col))
     j = 1.0 + rng.uniform(-0.02, 0.02)                 # ruido de voxel
     return tuple(int(clamp(c * j, 0, 255)) for c in col_rgb)
+
+# Degradado de luminosidad de la version teñida: 1.0 abajo (claro) -> 0.50 arriba (oscuro)
+GRAY_BOTTOM, GRAY_TOP = 1.0, 0.50
+def gray_value(rng, n, name, y):
+    h = lerp(GRAY_BOTTOM, GRAY_TOP, clamp(y / HEIGHT))
+    v = min(1.0, face_shade(n, name) * h) * (1.0 + rng.uniform(-0.02, 0.02))
+    return int(clamp(v, 0, 1) * 255)
 
 def build():
     rng = random.Random(11)
     color = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 0))
     gray = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 0))
-    cp, gp = color.load(), gray.load()
+    glow = Image.new("RGBA", (TEX, TEX), (0, 0, 0, 0))
+    cp, gp, hp = color.load(), gray.load(), glow.load()
     painted = {}
     for idx, cube in enumerate(BODY):
         for px, py, pos, n, ac, ar, name in face_texels(cube):
             # columna/fila dentro de la cara para reglas de brillo
             col = int(round(pos[0] - cube[2] - .5)) if name in ("front", "up", "down") else 0
             rgb = texel_color(rng, idx, pos, n, name, col, 0)
+            sp = specular(idx, pos, name, col)
+            if sp > 0.04:
+                hp[px, py] = (255, 255, 255, int(255 * sp * 0.85))
             if (px, py) in painted:
                 print("AVISO: pixel repetido", px, py)
             painted[(px, py)] = 1
             cp[px, py] = (*rgb, 255)
-            lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
-            g = int(255 * min(1.0, lum / 215.0))
+            g = gray_value(rng, n, name, pos[1])
             gp[px, py] = (g, g, g, 255)
     for (u, v) in EYES:                                # ojos: tira oscura 2 de ancho
         for dy in range(2):
             for dx in range(2):
                 cp[u + dx, v + dy] = EYE_COLOR
                 gp[u + dx, v + dy] = EYE_COLOR
-    return color, gray
+    return color, gray, glow
 
 def to_data_url(img):
     b = io.BytesIO(); img.save(b, "PNG")
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 
 if __name__ == "__main__":
-    color, gray = build()
+    color, gray, glow = build()
     os.makedirs(OUT, exist_ok=True)
     color.save(OUT + "slime_god.png")
     gray.save(OUT + "slime_god_dyed.png")
+    glow.save(OUT + "slime_god_highlight.png")
     src = "blockbench/slime.bbmodel"
     if os.path.exists(src):
         m = json.load(open(src, encoding="utf-8"))

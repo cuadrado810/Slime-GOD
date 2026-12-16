@@ -32,6 +32,7 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -123,12 +124,28 @@ public class SlimeGodEntity extends TamableAnimal {
     }
 
     // ------------------------------------------------------------------
-    // Interaccion: tintes
+    // Interaccion: tintes y cubo de agua
     // ------------------------------------------------------------------
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+
+        // Cubo de agua: lava el tinte y devuelve el slime a su color base.
+        if (stack.is(Items.WATER_BUCKET) && this.isOwnedBy(player)) {
+            if (this.isUndyed()) {
+                return InteractionResult.PASS;
+            }
+            if (!this.level().isClientSide) {
+                this.setColor(PetColors.DEFAULT_COLOR);
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.SPLASH,
+                            this.getX(), this.getY() + 0.3D, this.getZ(), 20, 0.3D, 0.2D, 0.3D, 0.05D);
+                }
+                this.playSound(SoundEvents.BUCKET_EMPTY, 0.6F, 1.3F);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
 
         if (stack.getItem() instanceof DyeItem dye && this.isOwnedBy(player)) {
             int newColor = PetColors.rgb(dye.getDyeColor());
