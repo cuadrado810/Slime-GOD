@@ -23,8 +23,11 @@ import net.minecraft.util.Mth;
  * tools/generar_texturas.py junto con el atlas de colores: el cubito i usa el bloque i + 1 del atlas.
  * El bloque 0 es el color de los ojos.
  *
- * Los ojos son dos planos aparte (para parpadear) justo delante de la cara frontal, que esta formada
- * por cubitos "quietos" (sin temblor ni giro) para que la cara se vea plana.
+ * TODOS los cubitos se mueven (tiemblan y giran), tambien los de la cara frontal. Por eso los ojos son
+ * dos planos aparte (para parpadear) colocados POR DELANTE del cuerpo, a una distancia suficiente
+ * (EYE_Z) para que ningun cubito, por mucho que tiemble o gire, los atraviese.
+ * En SwarmData cada cubito lleva una marca "quieto": ahora siempre es 0, pero se conserva por si
+ * mas adelante hace falta fijar alguno.
  *
  * Las coordenadas de los datos son las de Blockbench (y hacia arriba); aqui se invierte la Y
  * porque Minecraft dibuja con la Y hacia abajo y el modelo se ancla al suelo (y = 24).
@@ -38,6 +41,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final float JITTER = 0.07F;
     /** Cuanto gira cada cubito alrededor de su rotacion base (radianes). */
     private static final float SHIMMER = 0.10F;
+    /** Posicion Z de los ojos: la cara del cuerpo esta en -3.0; los ojos van delante para no ser atravesados. */
+    private static final float EYE_Z = -3.55F;
 
     // ---- Atlas de color: bloques de 8 x 4 pixeles, 16 por fila (igual que tools/generar_texturas.py) ----
     private static final int ATLAS_COLS = 16;
@@ -107,14 +112,14 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     PartPose.offsetAndRotation(X[i], -Y[i], Z[i], RX[i], RY[i], RZ[i]));
         }
 
-        // Ojos: planos de 1 x 2 pixeles justo delante de la cara (z = -3.1), con el pivote en su centro.
+        // Ojos: planos de 1 x 2 pixeles delante de la cara (z = EYE_Z), con el pivote en su centro.
         // Usan el bloque 0 del atlas (oscuro).
         body.addOrReplaceChild("eye_left",
                 CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
-                PartPose.offset(-1.5F, -3.0F, -3.1F));
+                PartPose.offset(-1.5F, -3.0F, EYE_Z));
         body.addOrReplaceChild("eye_right",
                 CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
-                PartPose.offset(1.5F, -3.0F, -3.1F));
+                PartPose.offset(1.5F, -3.0F, EYE_Z));
 
         return LayerDefinition.create(mesh, TEX_W, TEX_H);
     }
@@ -147,7 +152,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
         for (int i = 0; i < COUNT; i++) {
             ModelPart part = this.voxels[i];
-            float up = Mth.clamp((Y[i] - 3.5F) / 3.0F, 0.0F, 1.0F);   // 0 en la parte baja, 1 arriba del todo
+            float up = Mth.clamp((Y[i] - 4.0F) / 2.5F, 0.0F, 1.0F);   // 0 en la parte baja (y en los ojos), 1 arriba del todo
             float x = X[i] + sway * up;
             float y = Y[i];
             float z = Z[i] - lean * up;
@@ -156,7 +161,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 // Cada cubito tiembla y gira un poco por su cuenta: aspecto de enjambre vivo.
                 float w = ageInTicks * 0.12F + PHASE[i];
                 x += Mth.sin(w) * JITTER;
-                y += Mth.sin(w * 1.3F + 1.7F) * JITTER * 0.8F;
+                float bob = Mth.sin(w * 1.3F + 1.7F) * JITTER * 0.8F;
+                y += Y[i] < 1.0F ? Math.abs(bob) : bob;   // la base solo sube, para no hundirse en el suelo
                 z += Mth.cos(w * 0.9F) * JITTER;
                 part.xRot = RX[i] + Mth.sin(w * 0.7F) * SHIMMER;
                 part.yRot = RY[i] + Mth.sin(w * 1.1F + 1.0F) * SHIMMER;

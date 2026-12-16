@@ -1,14 +1,14 @@
 # PROJECT_STATUS — SLIME GOD
 
 Documento para continuar el desarrollo en una conversación nueva sin explicar todo desde cero.
-Refleja el estado del proyecto en la versión **Fase 1.8 (enjambre de cubitos)**.
+Refleja el estado del proyecto en la versión **Fase 1.9 (enjambre de cubitos, todos en movimiento)**.
 Todo lo que aparece aquí ocurrió realmente en el desarrollo; lo que **no** se ha podido comprobar está marcado como tal.
 
 ---
 
 ## 0. Cómo usar este documento en una conversación nueva
 
-Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.8.zip`** (o el proyecto actual). Después di, por ejemplo:
+Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.9.zip`** (o el proyecto actual). Después di, por ejemplo:
 "Estoy desarrollando el mod SLIME GOD. Lee PROJECT_STATUS.md: ahí está todo. Continuamos desde el siguiente paso."
 
 Reglas de trabajo que el usuario pidió desde el principio (respétalas):
@@ -62,7 +62,7 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 
 ---
 
-## 3. Qué está implementado (Fase 1.8)
+## 3. Qué está implementado (Fase 1.9)
 
 | Funcionalidad | Estado |
 |---|---|
@@ -71,9 +71,9 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 | Sigue al dueño y se **teletransporta** si se aleja mucho (`FollowOwnerGoal`, igual que un lobo; el umbral en Minecraft es de unos 12 bloques, dato de memoria no verificado) | Implementado |
 | Movimiento deslizante (sin saltos; sube escalones de 1 bloque) | Implementado |
 | Tamaño/hitbox 0,62 × 0,44 bloques (modelo de 10 × 7 × 6 píxeles) | Implementado |
-| Modelo del usuario (Blockbench) como **enjambre de 288 cubitos** de 1 píxel | Implementado (**no probado en el juego**, ver §5) |
+| Modelo del usuario (Blockbench) como **enjambre de 288 cubitos** de 1 píxel; **todos** tiemblan y giran, también los de la cara frontal y la base (la base solo sube al temblar, para no hundirse en el suelo) | Implementado (**no probado en el juego**, ver §5) |
 | Animación procedural: respiración, aplastarse/alargarse al avanzar, ondulación, inclinación de la parte alta, temblor y giro por cubito | Implementado |
-| Ojos planos separados: **parpadeo** (~cada 5 s) y mirada leve hacia donde mira el slime | Implementado |
+| Ojos planos separados, colocados **por delante del cuerpo** (`EYE_Z = -3,55`) para que los cubitos no los atraviesen: **parpadeo** (~cada 5 s) y mirada leve hacia donde mira el slime | Implementado |
 | Degradado de color calculado por altura real (cian abajo → azul violáceo arriba) + brillos blancos arriba a la izquierda | Implementado |
 | **Teñido** con colorantes (clic derecho del dueño): conserva degradado (oscuro arriba, claro abajo, mismo color) y brillos | Implementado |
 | **Cubo de agua** (clic derecho del dueño) devuelve al color base; el cubo no se gasta | Implementado |
@@ -114,8 +114,8 @@ Código Java (`src/main/java/com/slimegod/`):
 | `entity/appearance/SlimeExpression` | Enum de expresiones (aún sin uso real). |
 | `item/SummonOrbItem` | Orbe provisional: crea el slime del jugador o trae el existente a su lado. |
 | `client/ClientSetup` | Registra capa de modelo y renderizador (solo cliente). |
-| `client/model/SlimeGodModel` | Modelo/animación: 288 `ModelPart` (uno por cubito) + 2 ojos. Lee `SwarmData`. Constantes `JITTER` y `SHIMMER` ajustables. |
-| `client/model/SwarmData` | **GENERADO** por el script: una línea por cubito `"x y z quieto fase rotX rotY rotZ"`. No editar a mano. |
+| `client/model/SlimeGodModel` | Modelo/animación: 288 `ModelPart` (uno por cubito) + 2 ojos. Lee `SwarmData`. Constantes `JITTER`, `SHIMMER` y `EYE_Z` ajustables. |
+| `client/model/SwarmData` | **GENERADO** por el script: una línea por cubito `"x y z quieto fase rotX rotY rotZ"` (la marca `quieto` vale 0 en todos). No editar a mano. |
 | `client/render/SlimeGodRenderer` | Renderizador (`MobRenderer`); elige textura en color (sin teñir) o gris (teñido); añade la capa de brillos. |
 | `client/render/SlimeGodHighlightLayer` | Capa que dibuja los brillos blancos sin tinte encima del slime teñido. |
 | `client/animation`, `client/ui`, `pet/needs`, `pet/regeneration`, `pet/skills` | **Solo `package-info.java`**: carpetas reservadas para las fases futuras. Sin lógica. |
@@ -135,10 +135,10 @@ Recursos (`src/main/resources/assets/slimegod/`):
 - Compila en GitHub Actions y el mod carga (versiones 1.x anteriores).
 - El slime aparece con el orbe, **camina sin saltar**, **se teletransporta** al alejarse y **cambia de color** con colorantes (informe sobre la Fase 1).
 - Con el modelo de Blockbench (Fase 1.6): se ve el degradado y el slime en el juego (capturas). El brillo se aprecia a la **izquierda** de la cima en la captura, como se pretendía (el usuario no lo comentó expresamente).
-- La Fase 1.7 (degradado al teñir, brillos conservados, cubo de agua): tras recibirla el usuario respondió "perfecto". **No se vieron capturas** ni se confirmó una a una cada función (sobre todo el cubo de agua y la capa de brillos).
+- **Fase 1.7 confirmada por el usuario:** la capa de brillos y el cubo de agua funcionan bien (el degradado al teñir lo dio por bueno, "perfecto"). No se vieron capturas de esta versión.
 
 **NO comprobado:**
-- **La Fase 1.8 (enjambre de cubitos) no se ha compilado ni visto en el juego.** Solo pasó la comprobación de sintaxis de Claude y una vista previa aproximada.
+- **El enjambre de cubitos (Fases 1.8 y 1.9) no se ha compilado ni visto en el juego.** Solo pasó la comprobación de sintaxis de Claude y una vista previa aproximada.
 - Rendimiento con varios slimes (cada slime dibuja 288 piezas + 2 ojos; no medido).
 - Comportamiento en servidor multijugador.
 - Cruce de dimensiones y chunks descargados (ver §6).
@@ -147,7 +147,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 
 ## 6. Errores conocidos y limitaciones
 
-1. **Fase 1.8 sin probar.** Posibles problemas: error de compilación, cubitos mal colocados/colores mal asignados (si el orden de bloques del atlas no coincide), huecos visibles, ojos tapados por cubitos, temblor excesivo o demasiado leve.
+1. **Enjambre sin probar.** Posibles problemas: error de compilación, cubitos mal colocados/colores mal asignados (si el orden de bloques del atlas no coincide), huecos visibles, temblor excesivo o demasiado leve. Los ojos flotan 0,55 px por delante del cuerpo (visible de perfil) a cambio de que ningún cubito los atraviese; una simulación del movimiento real indicó que el cubito que más se adelanta llega a z ≈ -3,25 en reposo y z ≈ -3,40 a toda velocidad.
 2. **Un slime por jugador no está garantizado:** `SummonOrbItem` busca el slime solo entre entidades **cargadas**. Si el slime está en un chunk descargado, el orbe crea otro. Pendiente hasta definir el método de obtención definitivo.
 3. **No sigue entre dimensiones:** si el dueño cambia de dimensión, el slime se queda. El orbe avisa "está en otra dimensión". Comportamiento no decidido por el usuario.
 4. **Inmunidad total provisional** (ver §7): no es el comportamiento final. `/kill` lo elimina y entonces el orbe crea uno nuevo.
@@ -156,7 +156,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 7. **Sin semitransparencia:** el slime es opaco (en versiones antiguas era translúcido; se abandonó al usar el modelo del usuario).
 8. **El efecto de enjambre no tiene LOD:** se dibuja completo a cualquier distancia.
 9. **Incidente ya resuelto:** la versión 1.6 falló al compilar porque en el repositorio quedó el archivo viejo `SlimeGodFaceLayer.java` (de la 1.5). El usuario lo borró a mano. Recordar siempre avisar qué archivos borrar.
-10. **Fase 1.8 no elimina ningún archivo** respecto a la 1.7 (solo reemplaza las tres texturas de `textures/entity/` y el código del modelo, y añade `SwarmData.java`).
+10. **Las Fases 1.8 y 1.9 no eliminan ningún archivo** respecto a la 1.7 (solo reemplazan las tres texturas de `textures/entity/`, el código del modelo y `SwarmData.java`, y añaden este último en la 1.8).
 
 ---
 
@@ -168,7 +168,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 - **Obtención provisional:** `SummonOrbItem` (no se consume). **El método definitivo está sin decidir; consultar al usuario.**
 - **Registro:** `DeferredRegister` de NeoForge; eventos con `@EventBusSubscriber` sin indicar bus (la versión detecta el bus sola).
 - **Modelo del usuario:** cúpula escalonada de 10 × 7 × 6 px, 11 cubos + 2 ojos planos de 1 × 2 px a `z = -3,1`. Coordenadas de Blockbench con y hacia arriba; en Java se invierte la Y y el modelo se ancla al suelo (`PartPose.offset(0, 24, 0)`).
-- **Enjambre:** una celda de 1 px = un cubito = un `ModelPart` (288). Cada cubito usa un **bloque de color uniforme de 8 × 4 px** de un atlas (16 bloques por fila; el cubito `i` usa el bloque `i + 1`; el bloque 0 son los ojos). Cubitos **"quietos"** (cara frontal y capa de la base): sin temblor ni giro, para que la cara sea plana y los ojos se vean. El resto tiembla (`JITTER`) y gira (`SHIMMER`) con una fase propia.
+- **Enjambre:** una celda de 1 px = un cubito = un `ModelPart` (288). Cada cubito usa un **bloque de color uniforme de 8 × 4 px** de un atlas (16 bloques por fila; el cubito `i` usa el bloque `i + 1`; el bloque 0 son los ojos). **Todos** los cubitos tiemblan (`JITTER`) y giran (`SHIMMER`) con una fase propia (decisión del usuario: no quiere zonas quietas). Por eso los ojos van separados y por delante (`EYE_Z`), que era justo la razón por la que el usuario los modeló aparte. La marca "quieto" de `SwarmData` se conserva pero vale 0.
 - **Tres atlas** con la misma disposición: color (sin teñir, con brillos), gris (para teñir, degradado 1,0 → 0,5 de abajo arriba) y brillos (blanco con alfa).
 - **Teñido:** textura gris × color del tinte aclarado un 22 % (`lighten`), más capa de brillos blancos sin tinte (`SlimeGodHighlightLayer`, `RenderType.entityTranslucent`, misma geometría). El "sin teñir" es un valor centinela (`PetColors.DEFAULT_COLOR`); el cubo de agua lo restaura.
 - **Parpadeo:** se escala en Y los dos ojos a 0,12 durante 4 de cada 100 ticks, desfasado con `entity.getId()`.
@@ -181,7 +181,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 
 Por fases, según el plan acordado con el usuario:
 
-- **Fase 1.8 (actual):** que el usuario la compile y la pruebe; ajustar `JITTER`/`SHIMMER` y arreglar lo que salga.
+- **Fase 1.9 (actual):** que el usuario compile y pruebe el enjambre; ajustar `JITTER`/`SHIMMER`/`EYE_Z` y arreglar lo que salga.
 - **Fase 2 — Necesidades y afecto:** hambre, afecto y juego; cómo afectan al comportamiento y a las estadísticas; activar las expresiones (`SlimeExpression`) y definir cómo cambian los ojos (los actuales son una tira de 1 × 2 px; habrá que decidir cómo dibujar feliz/enfadado/dormido/cariño). Símbolos flotantes (corazones, "zZ", "!!") como partículas.
 - **Fase 3 — Derrota y regeneración:** la secuencia de dispersión de cubitos, núcleo que desaparece/reaparece, cooldown e inactividad, reagrupamiento. **Reutiliza los cubitos del enjambre** (por eso el enjambre se hizo antes). Sustituye la inmunidad provisional.
 - **Fase 4 — Interfaz:** pantalla de gestión con Shift + clic derecho.
@@ -194,6 +194,6 @@ Por fases, según el plan acordado con el usuario:
 
 ## 9. Siguiente paso recomendado
 
-1. **Validar la Fase 1.8** con el usuario: que suba el ZIP, compile y pruebe. Pedir capturas y estas comprobaciones: se ve el cuerpo completo sin huecos, la cara plana con ojos visibles, parpadea, se desliza y se deforma, el teñido con degradado y brillo, el cubo de agua, y si el rendimiento es normal. Si sale un error de compilación, pedir el texto del paso "Compilar".
+1. **Validar la Fase 1.9** con el usuario: que suba el ZIP, compile y pruebe. Pedir capturas y estas comprobaciones: se ve el cuerpo completo sin huecos, los ojos visibles y no atravesados por cubitos (y si flotan demasiado de perfil), parpadea, se desliza y se deforma, el teñido con degradado y brillo, el cubo de agua, y si el rendimiento es normal. Si sale un error de compilación, pedir el texto del paso "Compilar".
 2. Ajustar el aspecto del enjambre según sus comentarios (temblor, giro, tamaño de cubitos si quiere uno más fino —aviso: dividir el cubito a medio píxel multiplica por 8 las piezas—).
 3. **Antes de la Fase 2, hacer preguntas de diseño al usuario** (comida, caricias, juego, ritmo de necesidades, método de obtención) en vez de inventarlas, y proponer un primer alcance pequeño: p. ej. solo hambre + expresiones, probar, y luego afecto y juego.

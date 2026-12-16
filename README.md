@@ -1,11 +1,11 @@
-# SLIME GOD — Fase 1.8 (enjambre de cubitos)
+# SLIME GOD — Fase 1.9 (enjambre de cubitos, todos en movimiento)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
 ## Qué incluye
 - Estructura modular del proyecto (carpetas separadas para cada sistema futuro).
 - **El slime con tu modelo de Blockbench** (cúpula de 10 x 7 x 6 píxeles, ojos planos), con degradado cian → azul calculado según la altura real del cuerpo.
-- **Enjambre de cubitos (Fase 1.8):** el cuerpo está hecho de 288 cubitos de 1 píxel, cada uno una pieza independiente que tiembla y gira un poco. La cara frontal y la base están formadas por cubitos quietos para que la cara se vea plana. Esto prepara la derrota (dispersión) y las transformaciones.
+- **Enjambre de cubitos (Fase 1.8/1.9):** el cuerpo está hecho de 288 cubitos de 1 píxel, cada uno una pieza independiente que tiembla y gira un poco. **Todos** los cubitos se mueven, también los de la cara; los ojos van separados, por delante del cuerpo, para que ningún cubito los atraviese. Esto prepara la derrota (dispersión) y las transformaciones.
 - Movimiento **deslizante** (sin saltos) con deformación del cuerpo, respiración en reposo y efecto gelatina en la punta.
 - **Ojos que parpadean** y miran un poco hacia donde mira el slime.
 - Es tuyo: queda vinculado a su dueño y se guarda con el mundo.

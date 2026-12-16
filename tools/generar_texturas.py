@@ -174,7 +174,7 @@ def build_swarm():
         j = 1.0 + rng.uniform(-0.03, 0.03)
         rgb = tuple(int(clamp(c * j, 0, 255)) for c in rgb)
         gray = gray_value(rng, n if exposed else (0, 1, 0), name if exposed else "front", ycol)
-        calm = ("front" in exposed) or y == 0                  # cara frontal y base: quietas
+        calm = False                                           # TODOS los cubitos se mueven (decision del usuario)
         if calm:
             rx = ry = rz = 0.0
         else:
