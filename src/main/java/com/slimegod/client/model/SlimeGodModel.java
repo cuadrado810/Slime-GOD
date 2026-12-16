@@ -132,7 +132,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | lighten(entity.getColor(), 0.22F));
 
         // move: 0 = quieto, 1 = a toda velocidad.  idle = lo contrario.
-        float move = Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
+        // Encima de la cabeza del dueno no se desliza aunque el dueno camine: solo respira y tiembla.
+        float move = entity.isPerched() ? 0.0F : Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
         float idle = 1.0F - move;
 
         float breathe = Mth.sin(ageInTicks * 0.09F);   // respiracion lenta

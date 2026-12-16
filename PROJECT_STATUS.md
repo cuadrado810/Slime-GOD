@@ -1,14 +1,14 @@
 # PROJECT_STATUS — SLIME GOD
 
 Documento para continuar el desarrollo en una conversación nueva sin explicar todo desde cero.
-Refleja el estado del proyecto en la versión **Fase 1.9 (enjambre de cubitos, todos en movimiento)**.
+Refleja el estado del proyecto en la versión **Fase 1.10 (slime sobre la cabeza)**.
 Todo lo que aparece aquí ocurrió realmente en el desarrollo; lo que **no** se ha podido comprobar está marcado como tal.
 
 ---
 
 ## 0. Cómo usar este documento en una conversación nueva
 
-Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.9.zip`** (o el proyecto actual). Después di, por ejemplo:
+Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.10.zip`** (o el proyecto actual). Después di, por ejemplo:
 "Estoy desarrollando el mod SLIME GOD. Lee PROJECT_STATUS.md: ahí está todo. Continuamos desde el siguiente paso."
 
 Reglas de trabajo que el usuario pidió desde el principio (respétalas):
@@ -62,7 +62,7 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 
 ---
 
-## 3. Qué está implementado (Fase 1.9)
+## 3. Qué está implementado (Fase 1.10)
 
 | Funcionalidad | Estado |
 |---|---|
@@ -78,6 +78,9 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 | **Teñido** con colorantes (clic derecho del dueño): conserva degradado (oscuro arriba, claro abajo, mismo color) y brillos | Implementado |
 | **Cubo de agua** (clic derecho del dueño) devuelve al color base; el cubo no se gasta | Implementado |
 | Persistencia del color y del dueño al salir/entrar del mundo | Implementado |
+| **Slime sobre la cabeza:** Shift + clic derecho con la mano vacía (mano principal) del dueño sobre su slime lo sube a la cabeza (es pasajero del jugador) | Implementado (**no probado en el juego**) |
+| Mientras está en la cabeza: no se puede golpear/tocar/empujar (`isPickable/isPushable/canBeCollidedWith` = false), no recibe daño de pared/ahogo/aplastamiento, y no bloquea la colocación de bloques (`blocksBuilding = false`) | Implementado (**no probado**) |
+| **Botón en el inventario** (esquina superior derecha, junto a "Crafting", solo visible con el slime en la cabeza) que lo baja; envía un mensaje de red al servidor | Implementado (**no probado**; solo inventario de supervivencia) |
 | Protección provisional: **inmune a todo daño** excepto `/kill` | Implementado (provisional) |
 | Si cae al vacío, vuelve junto a su dueño | Implementado |
 | Sin sonido de pasos (se desliza); sonidos de slime pequeño al recibir daño/morir | Implementado |
@@ -117,6 +120,9 @@ Código Java (`src/main/java/com/slimegod/`):
 | `client/model/SlimeGodModel` | Modelo/animación: 288 `ModelPart` (uno por cubito) + 2 ojos. Lee `SwarmData`. Constantes `JITTER`, `SHIMMER` y `EYE_Z` ajustables. |
 | `client/model/SwarmData` | **GENERADO** por el script: una línea por cubito `"x y z quieto fase rotX rotY rotZ"` (la marca `quieto` vale 0 en todos). No editar a mano. |
 | `client/render/SlimeGodRenderer` | Renderizador (`MobRenderer`); elige textura en color (sin teñir) o gris (teñido); añade la capa de brillos. |
+| `client/PerchButtonHandler` | Añade el botón (ImageButton 11 x 10 en x=158, y=6 del inventario) al `InventoryScreen`; lo muestra solo si el jugador lleva un slime en la cabeza; envía `DismountSlimePayload`. |
+| `network/DismountSlimePayload` | Mensaje cliente → servidor "bájame el slime"; el servidor busca el slime del jugador y llama a `stopPerch()`. |
+| `network/ModNetwork` | Registra el mensaje (`RegisterPayloadHandlersEvent`, versión de protocolo "1"). |
 | `client/render/SlimeGodHighlightLayer` | Capa que dibuja los brillos blancos sin tinte encima del slime teñido. |
 | `client/animation`, `client/ui`, `pet/needs`, `pet/regeneration`, `pet/skills` | **Solo `package-info.java`**: carpetas reservadas para las fases futuras. Sin lógica. |
 
@@ -125,6 +131,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 - `textures/entity/slime_god_dyed.png` — atlas gris con degradado (se multiplica por el tinte).
 - `textures/entity/slime_god_highlight.png` — atlas solo de brillos (blanco con alfa).
 - `textures/item/summon_orb.png`, `models/item/summon_orb.json` — ítem.
+- `textures/gui/sprites/perch_dismount.png` y `perch_dismount_highlighted.png` — icono del botón (11 x 10).
 - `lang/*.json` — traducciones.
 
 ---
@@ -135,10 +142,11 @@ Recursos (`src/main/resources/assets/slimegod/`):
 - Compila en GitHub Actions y el mod carga (versiones 1.x anteriores).
 - El slime aparece con el orbe, **camina sin saltar**, **se teletransporta** al alejarse y **cambia de color** con colorantes (informe sobre la Fase 1).
 - Con el modelo de Blockbench (Fase 1.6): se ve el degradado y el slime en el juego (capturas). El brillo se aprecia a la **izquierda** de la cima en la captura, como se pretendía (el usuario no lo comentó expresamente).
+- **Enjambre (Fase 1.9) confirmado por el usuario:** "todo se ve bien" (sin detallar; envió una captura del inventario, no del slime).
 - **Fase 1.7 confirmada por el usuario:** la capa de brillos y el cubo de agua funcionan bien (el degradado al teñir lo dio por bueno, "perfecto"). No se vieron capturas de esta versión.
 
 **NO comprobado:**
-- **El enjambre de cubitos (Fases 1.8 y 1.9) no se ha compilado ni visto en el juego.** Solo pasó la comprobación de sintaxis de Claude y una vista previa aproximada.
+- **La Fase 1.10 (slime sobre la cabeza, botón, mensaje de red) no se ha compilado ni probado.** Solo pasó la comprobación de sintaxis de Claude.
 - Rendimiento con varios slimes (cada slime dibuja 288 piezas + 2 ojos; no medido).
 - Comportamiento en servidor multijugador.
 - Cruce de dimensiones y chunks descargados (ver §6).
@@ -147,7 +155,15 @@ Recursos (`src/main/resources/assets/slimegod/`):
 
 ## 6. Errores conocidos y limitaciones
 
-1. **Enjambre sin probar.** Posibles problemas: error de compilación, cubitos mal colocados/colores mal asignados (si el orden de bloques del atlas no coincide), huecos visibles, temblor excesivo o demasiado leve. Los ojos flotan 0,55 px por delante del cuerpo (visible de perfil) a cambio de que ningún cubito los atraviese; una simulación del movimiento real indicó que el cubito que más se adelanta llega a z ≈ -3,25 en reposo y z ≈ -3,40 a toda velocidad.
+0. **Slime sobre la cabeza, sin probar.** Puntos de riesgo concretos:
+   - Se implementa haciendo al slime **pasajero del jugador** (`startRiding(player, true)`); que un jugador pueda llevar pasajeros en 1.21.1 es una suposición no verificada.
+   - Se cree que el servidor **no** envía al propio jugador su lista de pasajeros, así que `startPerch/stopPerch` envían manualmente un `ClientboundSetPassengersPacket` (suposición no verificada; si no hiciera falta, es inofensivo).
+   - **Riesgo de pérdida:** un pasajero no se guarda en el chunk, solo con su "vehículo". Al cerrar sesión o parar el servidor el slime se baja solo y se guarda bien, pero si el juego/servidor **se cae mientras lo lleva en la cabeza**, podría perderse el slime (el orbe crea otro).
+   - Si el jugador muere, se desconecta o cambia de dimensión, el slime se queda donde estaba y `tick()` lo marca como no-subido.
+   - La posición del botón (x=158, y=6, 11 x 10) se calculó a partir de una captura con un cuadro rojo del usuario; podría estar desplazada uno o dos píxeles.
+   - El botón no existe en el inventario **creativo**.
+   - En primera persona el slime queda justo encima de la cámara.
+1. **Enjambre.** (Confirmado por el usuario como "se ve bien"; quedan sin medir el rendimiento con varios slimes.) Posibles problemas: error de compilación, cubitos mal colocados/colores mal asignados (si el orden de bloques del atlas no coincide), huecos visibles, temblor excesivo o demasiado leve. Los ojos flotan 0,55 px por delante del cuerpo (visible de perfil) a cambio de que ningún cubito los atraviese; una simulación del movimiento real indicó que el cubito que más se adelanta llega a z ≈ -3,25 en reposo y z ≈ -3,40 a toda velocidad.
 2. **Un slime por jugador no está garantizado:** `SummonOrbItem` busca el slime solo entre entidades **cargadas**. Si el slime está en un chunk descargado, el orbe crea otro. Pendiente hasta definir el método de obtención definitivo.
 3. **No sigue entre dimensiones:** si el dueño cambia de dimensión, el slime se queda. El orbe avisa "está en otra dimensión". Comportamiento no decidido por el usuario.
 4. **Inmunidad total provisional** (ver §7): no es el comportamiento final. `/kill` lo elimina y entonces el orbe crea uno nuevo.
@@ -171,6 +187,9 @@ Recursos (`src/main/resources/assets/slimegod/`):
 - **Enjambre:** una celda de 1 px = un cubito = un `ModelPart` (288). Cada cubito usa un **bloque de color uniforme de 8 × 4 px** de un atlas (16 bloques por fila; el cubito `i` usa el bloque `i + 1`; el bloque 0 son los ojos). **Todos** los cubitos tiemblan (`JITTER`) y giran (`SHIMMER`) con una fase propia (decisión del usuario: no quiere zonas quietas). Por eso los ojos van separados y por delante (`EYE_Z`), que era justo la razón por la que el usuario los modeló aparte. La marca "quieto" de `SwarmData` se conserva pero vale 0.
 - **Tres atlas** con la misma disposición: color (sin teñir, con brillos), gris (para teñir, degradado 1,0 → 0,5 de abajo arriba) y brillos (blanco con alfa).
 - **Teñido:** textura gris × color del tinte aclarado un 22 % (`lighten`), más capa de brillos blancos sin tinte (`SlimeGodHighlightLayer`, `RenderType.entityTranslucent`, misma geometría). El "sin teñir" es un valor centinela (`PetColors.DEFAULT_COLOR`); el cubo de agua lo restaura.
+- **Slime en la cabeza:** pasajero del jugador (posición automática = punto de anclaje de pasajeros del jugador, sigue agachado/nadando), dato sincronizado `DATA_PERCHED`, `tick()` fuerza `blocksBuilding = !perched` en cliente y servidor, copia la rotación del cuerpo del jugador y para la navegación. `isInvulnerableTo` tiene ya una regla **definitiva** (IN_WALL, DROWN, CRAMMING = inmune mientras está en la cabeza) separada de la inmunidad total **provisional** que se quitará en la Fase 3. El modelo no hace la animación de deslizamiento mientras está en la cabeza (`move = 0`).
+- **Botón del inventario:** `ScreenEvent.Init.Post` + `ScreenEvent.Render.Pre` sobre `InventoryScreen`; se recoloca cada fotograma (el libro de recetas desplaza el inventario) y la visibilidad se decide con `SlimeGodEntity.findPerchedSlime(player)`. La bajada pasa por un mensaje de red y el servidor valida que el slime sea del jugador.
+- **Conflicto de controles a resolver en la Fase 4:** el documento de concepto decía que **Shift + clic derecho** abriría la interfaz de gestión; ahora Shift + clic derecho con la mano vacía sube el slime a la cabeza. Hay que decidir con el usuario otro gesto para la GUI.
 - **Parpadeo:** se escala en Y los dos ojos a 0,12 durante 4 de cada 100 ticks, desfasado con `entity.getId()`.
 - **Generación de texturas por código:** `tools/generar_texturas.py` contiene la tabla de cubos del modelo (`BODY`) y crea texturas y `SwarmData.java` de forma determinista (semillas fijas). Si el modelo de Blockbench cambia, hay que actualizar esa tabla.
 - **APIs de 1.21.1 que se usan y compilaron correctamente** (por el historial de compilaciones): `renderToBuffer(..., int color)`, `RenderLayer.render(...)`, `RenderType.entityTranslucent/entityTranslucentCull`, `PartPose.offsetAndRotation`, `ModelPart` con `x/y/z/xRot/yRot/zRot/xScale/yScale/zScale` públicos, `InteractionResult.sidedSuccess`, `DeferredRegister.Items`.
@@ -182,7 +201,8 @@ Recursos (`src/main/resources/assets/slimegod/`):
 Por fases, según el plan acordado con el usuario:
 
 - **Fase 1.9 (actual):** que el usuario compile y pruebe el enjambre; ajustar `JITTER`/`SHIMMER`/`EYE_Z` y arreglar lo que salga.
-- **Fase 2 — Necesidades y afecto:** hambre, afecto y juego; cómo afectan al comportamiento y a las estadísticas; activar las expresiones (`SlimeExpression`) y definir cómo cambian los ojos (los actuales son una tira de 1 × 2 px; habrá que decidir cómo dibujar feliz/enfadado/dormido/cariño). Símbolos flotantes (corazones, "zZ", "!!") como partículas.
+- **Hombros:** a futuro, un botón para elegir cabeza / hombro derecho / hombro izquierdo (el usuario lo pidió explícitamente "más a futuro"; de momento solo cabeza).
+- **Fase 2 — Necesidades y afecto (NO empezada: faltan decisiones del usuario, ver preguntas en §9):** hambre, afecto y juego; cómo afectan al comportamiento y a las estadísticas; activar las expresiones (`SlimeExpression`) y definir cómo cambian los ojos (los actuales son una tira de 1 × 2 px; habrá que decidir cómo dibujar feliz/enfadado/dormido/cariño). Símbolos flotantes (corazones, "zZ", "!!") como partículas.
 - **Fase 3 — Derrota y regeneración:** la secuencia de dispersión de cubitos, núcleo que desaparece/reaparece, cooldown e inactividad, reagrupamiento. **Reutiliza los cubitos del enjambre** (por eso el enjambre se hizo antes). Sustituye la inmunidad provisional.
 - **Fase 4 — Interfaz:** pantalla de gestión con Shift + clic derecho.
 - **Fase 5 — Árbol de habilidades y especializaciones:** sistema base ampliable y una rama cada vez; **transformaciones** del slime.
@@ -194,6 +214,11 @@ Por fases, según el plan acordado con el usuario:
 
 ## 9. Siguiente paso recomendado
 
-1. **Validar la Fase 1.9** con el usuario: que suba el ZIP, compile y pruebe. Pedir capturas y estas comprobaciones: se ve el cuerpo completo sin huecos, los ojos visibles y no atravesados por cubitos (y si flotan demasiado de perfil), parpadea, se desliza y se deforma, el teñido con degradado y brillo, el cubo de agua, y si el rendimiento es normal. Si sale un error de compilación, pedir el texto del paso "Compilar".
-2. Ajustar el aspecto del enjambre según sus comentarios (temblor, giro, tamaño de cubitos si quiere uno más fino —aviso: dividir el cubito a medio píxel multiplica por 8 las piezas—).
-3. **Antes de la Fase 2, hacer preguntas de diseño al usuario** (comida, caricias, juego, ritmo de necesidades, método de obtención) en vez de inventarlas, y proponer un primer alcance pequeño: p. ej. solo hambre + expresiones, probar, y luego afecto y juego.
+1. **Validar la Fase 1.10** con el usuario: que suba el ZIP, compile y pruebe la lista del README: subir el slime a la cabeza con Shift + clic derecho (mano vacía), que no se pueda golpear ni tocar, que se puedan poner bloques a través de él, que no sufra en un hueco de 1 bloque, y que el botón del inventario lo baje. Pedir capturas. Si algo falla, lo más probable es el sistema de pasajeros (ver §6, punto 0). Si sale un error de compilación, pedir el texto del paso "Compilar".
+2. **Decisiones de diseño de la Fase 2** (el usuario las tiene que responder antes de programar; no inventarlas):
+   - **Comida:** qué acepta (p. ej. bolas de slime, cualquier comida, una lista concreta) y cuánto sacia.
+   - **Caricias:** con qué gesto se acaricia. **Shift + clic derecho con mano vacía ya está ocupado** por subir a la cabeza; el clic derecho normal con la mano vacía sigue libre. Además, hay que fijar el gesto de la interfaz de la Fase 4 (que en el concepto original era Shift + clic derecho).
+   - **Juego:** en qué consiste jugar con él.
+   - **Ritmo y efectos:** cada cuánto baja el hambre/afecto/juego, qué pasa en cada nivel (el concepto original solo da ideas generales: menos activo, obedece peor, menos entusiasmado) y qué expresión muestra en cada estado (ya existen las expresiones en el enum `SlimeExpression`, pero los ojos actuales son solo una tira de 1 x 2 píxeles: hay que decidir cómo dibujar feliz/enfadado/dormido/cariño).
+   - Proponer un primer alcance pequeño: p. ej. solo hambre + expresiones, probar, y luego afecto y juego.
+3. Más adelante: Fase 3 (derrota/regeneración con los cubitos), botón para elegir cabeza/hombro derecho/hombro izquierdo, etc. (ver §8).

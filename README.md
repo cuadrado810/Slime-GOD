@@ -1,4 +1,4 @@
-# SLIME GOD — Fase 1.9 (enjambre de cubitos, todos en movimiento)
+# SLIME GOD — Fase 1.10 (slime sobre la cabeza)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
@@ -12,6 +12,7 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 - Te sigue y, si te alejas mucho (12+ bloques), se **teletransporta** a ti como un lobo.
 - Se puede **teñir** con cualquier colorante (clic derecho sobre él). Teñido conserva el degradado (oscuro arriba, claro abajo, del mismo color) y los brillos blancos.
 - **Clic derecho con un cubo de agua** (lleno) sobre el slime: vuelve a su color base. El cubo no se gasta.
+- **Slime sobre la cabeza (Fase 1.10):** Shift + clic derecho con la mano vacía sobre tu slime y se sube a tu cabeza. Mientras está arriba: no se le puede golpear ni tocar, no se ahoga con bloques y se pueden colocar bloques a través de él. En el inventario aparece un botón (esquina superior derecha, junto a "Crafting") para bajarlo.
 - Ítem **provisional** para invocarlo: *Orbe de invocación* (pestaña creativa "SLIME GOD").
 
 ## Qué probar en el juego
@@ -22,8 +23,17 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 5. Clic derecho sobre él con un colorante: cambia de color. Con un cubo de agua: vuelve al azul base.
 6. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
 
+## Qué probar de la cabeza
+1. Con la mano vacía, agáchate (Shift) y haz clic derecho sobre tu slime: debe subirse a tu cabeza.
+2. Camina, salta y agáchate: debe ir encima sin deslizarse; los demás jugadores también deben verlo.
+3. Mira el cursor hacia él (tercera persona) e intenta golpearlo: no debe ser posible.
+4. Ponte bajo un techo bajo o coloca un bloque encima de tu cabeza: se puede construir y el slime no sufre.
+5. Abre el inventario (E): arriba a la derecha, junto a "Crafting", debe haber un botón; púlsalo y el slime baja a tu lado.
+6. Con el slime arriba, usa el Orbe: debe avisar de que ya está en tu cabeza.
+
 ## Notas
 - **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina.
+- El botón de bajar solo está en el inventario de **supervivencia/aventura**, no en el creativo.
 - Aún no tiene necesidades, habilidades ni interfaz. Esas fases tienen su paquete reservado.
 - Si el slime está en un chunk descargado (muy lejos) y usas el orbe, podría crearse un segundo slime. El método definitivo de obtención lo resolverá.
 - Un slime creado con versiones anteriores del mod conserva su color antiguo; si no quedó igual, invoca uno nuevo (`/kill` borra el viejo).

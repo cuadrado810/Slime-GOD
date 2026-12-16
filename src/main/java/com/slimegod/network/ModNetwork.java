@@ -1,0 +1,18 @@
+package com.slimegod.network;
+
+import com.slimegod.SlimeGodMod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** Registro de los mensajes de red del mod. */
+@EventBusSubscriber(modid = SlimeGodMod.MOD_ID)
+public class ModNetwork {
+
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(DismountSlimePayload.TYPE, DismountSlimePayload.STREAM_CODEC, DismountSlimePayload::handle);
+    }
+}

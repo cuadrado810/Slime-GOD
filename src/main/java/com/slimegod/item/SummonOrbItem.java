@@ -40,7 +40,9 @@ public class SummonOrbItem extends Item {
         SlimeGodEntity existing = SlimeGodEntity.findOwnedSlime(serverLevel.getServer(), player.getUUID());
 
         if (existing != null) {
-            if (existing.level() == serverLevel) {
+            if (existing.isPerched()) {
+                player.displayClientMessage(Component.translatable("message.slimegod.summon.perched"), true);
+            } else if (existing.level() == serverLevel) {
                 existing.getNavigation().stop();
                 existing.moveTo(player.getX(), player.getY(), player.getZ(), existing.getYRot(), existing.getXRot());
                 existing.setDeltaMovement(0.0D, 0.0D, 0.0D);
