@@ -2,13 +2,13 @@ package com.slimegod.entity;
 
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
+import com.slimegod.manager.SlimeManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -53,10 +53,6 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final EntityDataAccessor<Integer> DATA_COLOR =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
 
-    /** true mientras el slime va subido sobre la cabeza de su dueno. */
-    private static final EntityDataAccessor<Boolean> DATA_PERCHED =
-            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.BOOLEAN);
-
     public SlimeGodEntity(EntityType<? extends SlimeGodEntity> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
@@ -93,7 +89,6 @@ public class SlimeGodEntity extends TamableAnimal {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
-        builder.define(DATA_PERCHED, false);
     }
 
     public int getColor() {
@@ -139,17 +134,10 @@ public class SlimeGodEntity extends TamableAnimal {
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
 
-        // Shift + clic derecho con la mano vacia: el slime se sube a la cabeza de su dueno.
+        // Shift + clic derecho con la mano vacia: el slime se pone como un gorro en la cabeza de su dueno.
         if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && player.isShiftKeyDown() && this.isOwnedBy(player)) {
-            if (this.isPerched()) {
-                return InteractionResult.PASS;
-            }
             if (!this.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
-                if (this.startPerch(serverPlayer)) {
-                    this.playSound(SoundEvents.SLIME_SQUISH_SMALL, 0.8F, 1.2F);
-                } else {
-                    player.displayClientMessage(Component.translatable("message.slimegod.perch.failed"), true);
-                }
+                SlimeManager.putOnHead(serverPlayer, this);
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
@@ -203,12 +191,6 @@ public class SlimeGodEntity extends TamableAnimal {
      */
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
-        // Encima de la cabeza del dueno no le afectan los bloques (asfixia) ni el agua (ahogo).
-        // Esta regla es DEFINITIVA: se mantiene cuando se quite la inmunidad provisional de abajo.
-        if (this.isPerched()
-                && (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.DROWN) || source.is(DamageTypes.CRAMMING))) {
-            return true;
-        }
         if (source.is(DamageTypes.GENERIC_KILL)) {
             return super.isInvulnerableTo(source);
         }
@@ -217,22 +199,12 @@ public class SlimeGodEntity extends TamableAnimal {
 
     @Override
     public void tick() {
-        // Encima de la cabeza se puede construir "a traves" del slime (no bloquea la colocacion de bloques).
-        this.blocksBuilding = !this.isPerched();
-
         super.tick();
 
-        // Mientras va en la cabeza: no se mueve por su cuenta y mira hacia donde mira el cuerpo de su dueno.
-        if (this.isPerched()) {
-            if (this.getVehicle() instanceof Player vehicle) {
-                this.setYRot(vehicle.yBodyRot);
-                this.yBodyRot = vehicle.yBodyRot;
-                this.setYHeadRot(vehicle.yBodyRot);
-                this.getNavigation().stop();
-            } else if (!this.level().isClientSide) {
-                // Perdio su soporte (el dueno murio, se desconecto, cambio de dimension...): vuelve al suelo.
-                this.entityData.set(DATA_PERCHED, false);
-            }
+        // Servidor: cada segundo comprueba que sea EL slime activo de su dueno (si no, es un duplicado
+        // antiguo que se autodestruye) y cada 5 s guarda una copia de su estado.
+        if (!this.level().isClientSide && this.tickCount % 20 == 3) {
+            SlimeManager.verify(this);
         }
 
         // Si cayera al vacio, vuelve junto a su dueno.
@@ -276,83 +248,6 @@ public class SlimeGodEntity extends TamableAnimal {
     }
 
     // ------------------------------------------------------------------
-    // Encima de la cabeza
-    // ------------------------------------------------------------------
-
-    public boolean isPerched() {
-        return this.entityData.get(DATA_PERCHED);
-    }
-
-    /** Sube el slime a la cabeza de su dueno. Devuelve false si no se ha podido. */
-    public boolean startPerch(ServerPlayer player) {
-        if (!this.isOwnedBy(player) || this.isPerched()) {
-            return false;
-        }
-        this.getNavigation().stop();
-        if (!this.startRiding(player, true)) {
-            return false;
-        }
-        this.entityData.set(DATA_PERCHED, true);
-        // El propio jugador tambien debe enterarse de que lleva un pasajero.
-        player.connection.send(new ClientboundSetPassengersPacket(player));
-        return true;
-    }
-
-    /** Baja el slime de la cabeza y lo deja junto a su dueno. */
-    public void stopPerch() {
-        Entity vehicle = this.getVehicle();
-        this.stopRiding();
-        this.entityData.set(DATA_PERCHED, false);
-        if (vehicle instanceof ServerPlayer player) {
-            this.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
-            this.setDeltaMovement(0.0D, 0.0D, 0.0D);
-            player.connection.send(new ClientboundSetPassengersPacket(player));
-        }
-    }
-
-    /** El slime de este jugador que va en su cabeza, o null. */
-    public static SlimeGodEntity findPerchedSlime(Player player) {
-        for (Entity passenger : player.getPassengers()) {
-            if (passenger instanceof SlimeGodEntity slime
-                    && slime.isPerched()
-                    && player.getUUID().equals(slime.getOwnerUUID())) {
-                return slime;
-            }
-        }
-        return null;
-    }
-
-    // Mientras va en la cabeza no se le puede golpear, tocar, empujar ni chocar con el.
-    @Override
-    public boolean isPickable() {
-        return !this.isPerched() && super.isPickable();
-    }
-
-    @Override
-    public boolean isPushable() {
-        return !this.isPerched() && super.isPushable();
-    }
-
-    @Override
-    public boolean canBeCollidedWith() {
-        return !this.isPerched() && super.canBeCollidedWith();
-    }
-
-    // ------------------------------------------------------------------
     // Utilidades
     // ------------------------------------------------------------------
-
-    /** Busca el slime cargado de un jugador en todas las dimensiones. */
-    public static SlimeGodEntity findOwnedSlime(MinecraftServer server, UUID ownerId) {
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof SlimeGodEntity slime
-                        && slime.isAlive()
-                        && ownerId.equals(slime.getOwnerUUID())) {
-                    return slime;
-                }
-            }
-        }
-        return null;
-    }
 }

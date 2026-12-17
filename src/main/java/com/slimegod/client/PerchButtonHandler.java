@@ -1,7 +1,6 @@
 package com.slimegod.client;
 
 import com.slimegod.SlimeGodMod;
-import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.network.DismountSlimePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ImageButton;
@@ -13,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -64,6 +64,12 @@ public class PerchButtonHandler {
 
     private static boolean hasPerchedSlime() {
         Player player = Minecraft.getInstance().player;
-        return player != null && SlimeGodEntity.findPerchedSlime(player) != null;
+        return player != null && ClientHatState.isWearing(player.getUUID());
+    }
+
+    /** Al salir del mundo se olvida quien llevaba el slime puesto. */
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientHatState.clear();
     }
 }

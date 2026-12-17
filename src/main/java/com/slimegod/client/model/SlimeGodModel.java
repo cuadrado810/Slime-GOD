@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
+import com.slimegod.entity.appearance.PetColors;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -127,13 +128,26 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
+        this.animate(entity.getColor(), false, entity.tickCount, entity.getId(),
+                limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+    }
+
+    /**
+     * Coloca todas las piezas. No necesita una entidad, asi que tambien lo usa el slime-gorro.
+     *
+     * @param still  true si va en la cabeza de un jugador: no se desliza aunque el jugador se mueva
+     * @param blinkSeed numero que desfasa el parpadeo para que no todos parpadeen a la vez
+     */
+    public void animate(int color, boolean still, int tickCount, int blinkSeed,
+                        float limbSwing, float limbSwingAmount, float ageInTicks,
+                        float netHeadYaw, float headPitch) {
         // Sin teñir: atlas en color sin tinte. Teñido: atlas gris x color del tinte (algo aclarado,
         // para que abajo quede claro y arriba oscuro, con el mismo color).
-        this.tint = entity.isUndyed() ? 0xFFFFFFFF : (0xFF000000 | lighten(entity.getColor(), 0.22F));
+        this.tint = PetColors.isDefault(color) ? 0xFFFFFFFF : (0xFF000000 | lighten(color, 0.22F));
 
         // move: 0 = quieto, 1 = a toda velocidad.  idle = lo contrario.
-        // Encima de la cabeza del dueno no se desliza aunque el dueno camine: solo respira y tiembla.
-        float move = entity.isPerched() ? 0.0F : Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
+        // move: 0 = quieto, 1 = a toda velocidad.  (Como gorro siempre 0: solo respira y tiembla.)
+        float move = still ? 0.0F : Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
         float idle = 1.0F - move;
 
         float breathe = Mth.sin(ageInTicks * 0.09F);   // respiracion lenta
@@ -186,7 +200,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.eyeRight.y = -3.0F + lookY;
 
         // Parpadeo: cada ~5 s cierra los ojos unos 4 ticks (desfasado por entidad para que no sincronicen).
-        boolean blinking = (entity.tickCount + entity.getId() * 37) % 100 < 4;
+        boolean blinking = (tickCount + blinkSeed * 37) % 100 < 4;
         float eyeOpen = blinking ? 0.12F : 1.0F;
         this.eyeLeft.yScale = eyeOpen;
         this.eyeRight.yScale = eyeOpen;

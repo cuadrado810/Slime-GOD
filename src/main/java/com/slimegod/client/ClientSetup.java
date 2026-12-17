@@ -3,7 +3,10 @@ package com.slimegod.client;
 import com.slimegod.SlimeGodMod;
 import com.slimegod.client.model.SlimeGodModel;
 import com.slimegod.client.render.SlimeGodRenderer;
+import com.slimegod.client.render.SlimeHatLayer;
 import com.slimegod.registry.ModEntities;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -16,6 +19,17 @@ public class ClientSetup {
     @SubscribeEvent
     public static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(SlimeGodModel.LAYER_LOCATION, SlimeGodModel::createBodyLayer);
+    }
+
+    /** Anade el slime-gorro a los dos modelos de jugador (brazos anchos y finos). */
+    @SubscribeEvent
+    public static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
+        for (PlayerSkin.Model skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
+                renderer.addLayer(new SlimeHatLayer(renderer,
+                        new SlimeGodModel(event.getEntityModels().bakeLayer(SlimeGodModel.LAYER_LOCATION))));
+            }
+        }
     }
 
     @SubscribeEvent

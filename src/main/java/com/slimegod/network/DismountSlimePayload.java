@@ -1,7 +1,7 @@
 package com.slimegod.network;
 
 import com.slimegod.SlimeGodMod;
-import com.slimegod.entity.SlimeGodEntity;
+import com.slimegod.manager.SlimeManager;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -24,14 +24,11 @@ public record DismountSlimePayload() implements CustomPacketPayload {
         return TYPE;
     }
 
-    /** Se ejecuta en el servidor. Comprueba que el slime sea del jugador antes de bajarlo. */
+    /** Se ejecuta en el servidor. Solo actua sobre el slime del propio jugador que lo envia. */
     public static void handle(DismountSlimePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
-                SlimeGodEntity slime = SlimeGodEntity.findPerchedSlime(player);
-                if (slime != null) {
-                    slime.stopPerch();
-                }
+                SlimeManager.takeOffHead(player);
             }
         });
     }

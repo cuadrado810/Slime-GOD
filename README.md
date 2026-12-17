@@ -1,4 +1,4 @@
-# SLIME GOD — Fase 1.10 (slime sobre la cabeza)
+# SLIME GOD — Fase 1.11 (slime-gorro y slime siempre disponible)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
@@ -12,7 +12,9 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 - Te sigue y, si te alejas mucho (12+ bloques), se **teletransporta** a ti como un lobo.
 - Se puede **teñir** con cualquier colorante (clic derecho sobre él). Teñido conserva el degradado (oscuro arriba, claro abajo, del mismo color) y los brillos blancos.
 - **Clic derecho con un cubo de agua** (lleno) sobre el slime: vuelve a su color base. El cubo no se gasta.
-- **Slime sobre la cabeza (Fase 1.10):** Shift + clic derecho con la mano vacía sobre tu slime y se sube a tu cabeza. Mientras está arriba: no se le puede golpear ni tocar, no se ahoga con bloques y se pueden colocar bloques a través de él. En el inventario aparece un botón (esquina superior derecha, junto a "Crafting") para bajarlo.
+- **Slime-gorro (Fase 1.11):** Shift + clic derecho con la mano vacía sobre tu slime y se pone en tu cabeza como un gorro, anclado a ella (sigue la cabeza al nadar, volar con elytros o agacharte). En el inventario aparece un botón (esquina superior derecha, junto a "Crafting") para bajarlo.
+- **Siempre disponible:** si te alejas muchísimo, el chunk del slime se descarga o cambias de dimensión (portales), el slime aparece junto a ti en menos de un segundo. Solo hay uno por jugador.
+- **Al morir**, tu slime vuelve a su orbe; usa el Orbe para sacarlo de nuevo.
 - Ítem **provisional** para invocarlo: *Orbe de invocación* (pestaña creativa "SLIME GOD").
 
 ## Qué probar en el juego
@@ -23,13 +25,13 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 5. Clic derecho sobre él con un colorante: cambia de color. Con un cubo de agua: vuelve al azul base.
 6. Sal del mundo y vuelve a entrar: el slime y su color siguen ahí.
 
-## Qué probar de la cabeza
-1. Con la mano vacía, agáchate (Shift) y haz clic derecho sobre tu slime: debe subirse a tu cabeza.
-2. Camina, salta y agáchate: debe ir encima sin deslizarse; los demás jugadores también deben verlo.
-3. Mira el cursor hacia él (tercera persona) e intenta golpearlo: no debe ser posible.
-4. Ponte bajo un techo bajo o coloca un bloque encima de tu cabeza: se puede construir y el slime no sufre.
-5. Abre el inventario (E): arriba a la derecha, junto a "Crafting", debe haber un botón; púlsalo y el slime baja a tu lado.
-6. Con el slime arriba, usa el Orbe: debe avisar de que ya está en tu cabeza.
+## Qué probar de la cabeza y la disponibilidad
+1. Con la mano vacía, agáchate (Shift) y haz clic derecho sobre tu slime: debe ponerse en tu cabeza como un gorro.
+2. Nada, vuela con elytros y agáchate: el slime debe seguir encima de la cabeza. Otro jugador debe verlo también.
+3. Cruza un portal del Nether o del End con el gorro puesto: debe seguir en tu cabeza.
+4. Abre el inventario (E): arriba a la derecha, junto a "Crafting", debe haber un botón; púlsalo y el slime baja a tu lado.
+5. Con el slime en el suelo, aléjate muchísimo (o cambia de dimensión): debe aparecer a tu lado en un segundo aproximadamente.
+6. Muere: el slime desaparece y al reaparecer te avisa de que está en su orbe. Usa el Orbe y vuelve a salir.
 
 ## Notas
 - **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina.

@@ -4,8 +4,8 @@
   "entity.slimegod.slime_god": "Slime God",
   "message.slimegod.summon.spawned": "Tu slime ha aparecido.",
   "message.slimegod.summon.teleported": "Tu slime vuelve a tu lado.",
-  "message.slimegod.summon.other_dimension": "Tu slime está en otra dimensión.",
-  "message.slimegod.summon.perched": "Tu slime ya está sobre tu cabeza.",
-  "message.slimegod.perch.failed": "Tu slime no ha podido subirse a tu cabeza.",
-  "gui.slimegod.dismount_slime": "Bajar al slime"
+  "message.slimegod.summon.perched": "Tu slime ya está en tu cabeza.",
+  "gui.slimegod.dismount_slime": "Bajar al slime",
+  "message.slimegod.hat.on": "Tu slime se ha puesto en tu cabeza.",
+  "message.slimegod.returned_to_orb": "Tu slime ha vuelto a su orbe. Usa el orbe para invocarlo de nuevo."
 }
