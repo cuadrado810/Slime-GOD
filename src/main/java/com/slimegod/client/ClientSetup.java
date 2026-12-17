@@ -6,7 +6,7 @@ import com.slimegod.client.render.SlimeGodRenderer;
 import com.slimegod.client.render.SlimeHatLayer;
 import com.slimegod.registry.ModEntities;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;

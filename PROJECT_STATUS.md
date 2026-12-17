@@ -181,6 +181,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 6. **Mipmaps:** el atlas usa bloques de color de 8 × 4 píxeles; a gran distancia el mipmapping de Minecraft podría mezclar colores vecinos. No se ha observado ni descartado.
 7. **Sin semitransparencia:** el slime es opaco (en versiones antiguas era translúcido; se abandonó al usar el modelo del usuario).
 8. **El efecto de enjambre no tiene LOD:** se dibuja completo a cualquier distancia.
+9b. **Incidente ya resuelto (Fase 1.11):** la primera compilación falló solo por un `import` equivocado en `ClientSetup.java` (`PlayerSkin` está en `net.minecraft.client.resources`, no en `world.entity.player`); corregido.
 9. **Incidente ya resuelto:** la versión 1.6 falló al compilar porque en el repositorio quedó el archivo viejo `SlimeGodFaceLayer.java` (de la 1.5). El usuario lo borró a mano. Recordar siempre avisar qué archivos borrar.
 10. **Las Fases 1.8 y 1.9 no eliminan ningún archivo** respecto a la 1.7 (solo reemplazan las tres texturas de `textures/entity/`, el código del modelo y `SwarmData.java`, y añaden este último en la 1.8).
 
