@@ -7,5 +7,7 @@
   "message.slimegod.summon.perched": "Tu slime ya está en tu cabeza.",
   "gui.slimegod.dismount_slime": "Bajar al slime",
   "message.slimegod.hat.on": "Tu slime se ha puesto en tu cabeza.",
-  "message.slimegod.returned_to_orb": "Tu slime ha vuelto a su orbe. Usa el orbe para invocarlo de nuevo."
+  "message.slimegod.returned_to_orb": "Tu slime ha vuelto a su orbe. Usa el orbe para invocarlo de nuevo.",
+  "message.slimegod.summon.wait": "El terreno aún se está cargando. Inténtalo de nuevo en un momento.",
+  "message.slimegod.summon.failed": "No se ha podido invocar al slime. Inténtalo de nuevo."
 }

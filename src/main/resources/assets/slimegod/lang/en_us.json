@@ -7,5 +7,7 @@
   "message.slimegod.summon.perched": "Your slime is already on your head.",
   "gui.slimegod.dismount_slime": "Put the slime down",
   "message.slimegod.hat.on": "Your slime is now on your head.",
-  "message.slimegod.returned_to_orb": "Your slime went back to its orb. Use the orb to summon it again."
+  "message.slimegod.returned_to_orb": "Your slime went back to its orb. Use the orb to summon it again.",
+  "message.slimegod.summon.wait": "The terrain is still loading. Try again in a moment.",
+  "message.slimegod.summon.failed": "The slime could not be summoned. Try again."
 }

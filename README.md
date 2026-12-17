@@ -1,4 +1,4 @@
-# SLIME GOD — Fase 1.11 (slime-gorro y slime siempre disponible)
+# SLIME GOD — Fase 1.12 (slime-gorro y slime siempre disponible)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
@@ -32,6 +32,9 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 4. Abre el inventario (E): arriba a la derecha, junto a "Crafting", debe haber un botón; púlsalo y el slime baja a tu lado.
 5. Con el slime en el suelo, aléjate muchísimo (o cambia de dimensión): debe aparecer a tu lado en un segundo aproximadamente.
 6. Muere: el slime desaparece y al reaparecer te avisa de que está en su orbe. Usa el Orbe y vuelve a salir.
+
+## Si el slime no aparece
+El mod escribe en el registro del juego mensajes que empiezan por `[SLIME GOD]`. Está en `%appdata%\.minecraft\logs\latest.log` (ábrelo con el Bloc de notas y busca "SLIME GOD"). Si algo falla, copia esas líneas.
 
 ## Notas
 - **Es inmune a todo el daño** (provisional). La derrota y regeneración llegan en la Fase 3. Solo `/kill` lo elimina.

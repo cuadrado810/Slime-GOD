@@ -1,5 +1,6 @@
 package com.slimegod.manager;
 
+import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.network.HatSyncPayload;
@@ -14,8 +15,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,8 +33,21 @@ import java.util.UUID;
  *
  * Todo el estado esta en SlimeGodSavedData. El slime "recuerda" su estado en una copia (snapshot)
  * del NBT de la entidad, que se actualiza cada pocos segundos mientras esta en el mundo.
+ *
+ * Todo lo importante deja mensajes en el registro del juego (logs/latest.log) que empiezan por
+ * "[SLIME GOD]", para poder ver que ha pasado si algo falla.
  */
 public final class SlimeManager {
+    /** Si el slime esta a mas de esto del jugador (y no se ha teletransportado solo), se considera atascado. */
+    private static final double STUCK_DISTANCE_SQ = 64.0D * 64.0D;
+    /** El orbe solo "mueve" al slime si esta cerca; si esta mas lejos se vuelve a crear a tu lado. */
+    private static final double NEAR_DISTANCE_SQ = 32.0D * 32.0D;
+    /** Tiempo minimo entre dos "re-creaciones" automaticas (ticks), para no crear slimes en bucle. */
+    private static final long RECALL_COOLDOWN_TICKS = 100L;
+
+    /** Hora de juego de la ultima vez que se creo el slime de cada jugador (solo memoria). */
+    private static final Map<UUID, Long> LAST_SPAWN = new HashMap<>();
+
     private SlimeManager() {}
 
     // ------------------------------------------------------------------ busqueda
@@ -58,6 +76,7 @@ public final class SlimeManager {
     /** Usar el orbe: crea el slime, lo trae a tu lado o lo saca del orbe. */
     public static void summonFromOrb(ServerPlayer player) {
         MinecraftServer server = player.server;
+        ServerLevel level = player.serverLevel();
         SlimeGodSavedData data = SlimeGodSavedData.of(server);
         SlimeGodSavedData.Record record = data.get(player.getUUID());
 
@@ -66,30 +85,46 @@ public final class SlimeManager {
             return;
         }
 
+        if (!level.hasChunkAt(player.blockPosition())) {
+            player.displayClientMessage(Component.translatable("message.slimegod.summon.wait"), true);
+            return;
+        }
+
         if (record != null && record.mode == SlimeGodSavedData.Mode.WORLD) {
             SlimeGodEntity existing = findEntity(server, record.activeId);
-            if (existing != null && existing.level() == player.level()) {
+            if (existing != null && existing.level() == level && existing.distanceToSqr(player) <= NEAR_DISTANCE_SQ) {
+                // Esta cerca y cargado: se mueve a tu lado.
+                Vec3 spot = findSpot(player);
                 existing.getNavigation().stop();
-                existing.moveTo(player.getX(), player.getY(), player.getZ(), existing.getYRot(), existing.getXRot());
+                existing.moveTo(spot.x, spot.y, spot.z, existing.getYRot(), existing.getXRot());
                 existing.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                SlimeGodMod.LOGGER.info("[SLIME GOD] Orbe: slime movido junto a {}.", player.getGameProfile().getName());
                 player.displayClientMessage(Component.translatable("message.slimegod.summon.teleported"), true);
                 splash(player);
                 return;
             }
-            // Esta lejos, descargado o en otra dimension: se vuelve a crear a tu lado.
-            recall(player, record, existing, data);
-            player.displayClientMessage(Component.translatable("message.slimegod.summon.teleported"), true);
-            splash(player);
+            // Lejos, descargado o en otra dimension: se vuelve a crear a tu lado.
+            SlimeGodMod.LOGGER.info("[SLIME GOD] Orbe: slime lejos/descargado/otra dimension (encontrado: {}). Se recrea.",
+                    existing != null);
+            if (recall(player, record, existing, data)) {
+                player.displayClientMessage(Component.translatable("message.slimegod.summon.teleported"), true);
+                splash(player);
+            } else {
+                player.displayClientMessage(Component.translatable("message.slimegod.summon.failed"), true);
+            }
             return;
         }
 
         // Sin slime todavia, o guardado en el orbe.
         CompoundTag snapshot = record != null ? record.snapshot : null;
         boolean fresh = snapshot == null || snapshot.isEmpty();
-        spawnNear(player, snapshot, data);
-        player.displayClientMessage(Component.translatable(
-                fresh ? "message.slimegod.summon.spawned" : "message.slimegod.summon.teleported"), true);
-        splash(player);
+        if (spawnNear(player, snapshot, data)) {
+            player.displayClientMessage(Component.translatable(
+                    fresh ? "message.slimegod.summon.spawned" : "message.slimegod.summon.teleported"), true);
+            splash(player);
+        } else {
+            player.displayClientMessage(Component.translatable("message.slimegod.summon.failed"), true);
+        }
     }
 
     // ------------------------------------------------------------------ gorro
@@ -120,7 +155,10 @@ public final class SlimeManager {
             syncHat(player, false, PetColors.DEFAULT_COLOR);   // por si el cliente estaba desincronizado
             return;
         }
-        spawnNear(player, record.snapshot, data);
+        if (!spawnNear(player, record.snapshot, data)) {
+            player.displayClientMessage(Component.translatable("message.slimegod.summon.failed"), true);
+            return; // se queda en la cabeza
+        }
         syncHat(player, false, PetColors.DEFAULT_COLOR);
         splash(player);
     }
@@ -149,6 +187,7 @@ public final class SlimeManager {
             }
         }
         data.setStored(player.getUUID(), snapshot);
+        SlimeGodMod.LOGGER.info("[SLIME GOD] {} murio: su slime vuelve al orbe.", player.getGameProfile().getName());
         if (wasHat) {
             syncHat(player, false, PetColors.DEFAULT_COLOR);
         }
@@ -157,37 +196,53 @@ public final class SlimeManager {
     // ------------------------------------------------------------------ mantenimiento
 
     /**
-     * Se llama cada segundo por jugador. Si el slime no esta cargado, o esta en otra dimension,
-     * lo vuelve a crear junto al jugador. Asi el slime esta "siempre disponible".
+     * Se llama cada segundo por jugador. Si el slime no esta cargado, esta en otra dimension o se ha
+     * quedado atascado lejos (por ejemplo en un chunk que ya no se actualiza), lo vuelve a crear
+     * junto al jugador. Asi el slime esta "siempre disponible".
      */
     public static void maintain(ServerPlayer player) {
         if (player.tickCount < 100) {
             return; // al entrar en el mundo se da tiempo a que carguen las entidades cercanas
+        }
+        ServerLevel level = player.serverLevel();
+        if (!level.hasChunkAt(player.blockPosition())) {
+            return; // el terreno donde esta el jugador aun no ha cargado (por ejemplo, justo tras un /tp)
         }
         SlimeGodSavedData data = SlimeGodSavedData.of(player.server);
         SlimeGodSavedData.Record record = data.get(player.getUUID());
         if (record == null || record.mode != SlimeGodSavedData.Mode.WORLD) {
             return;
         }
-        SlimeGodEntity existing = findEntity(player.server, record.activeId);
-        if (existing != null && existing.level() == player.level()) {
-            return;
+        Long last = LAST_SPAWN.get(player.getUUID());
+        long now = level.getGameTime();
+        if (last != null && now >= last && now - last < RECALL_COOLDOWN_TICKS) {
+            return; // se acaba de crear: se le da tiempo a aparecer antes de comprobarlo
         }
+        SlimeGodEntity existing = findEntity(player.server, record.activeId);
+        if (existing != null && existing.level() == level && existing.distanceToSqr(player) <= STUCK_DISTANCE_SQ) {
+            return; // esta cargado y cerca: su propia IA lo teletransporta a ti si hace falta
+        }
+        SlimeGodMod.LOGGER.info("[SLIME GOD] Mantenimiento: slime de {} no disponible (encontrado: {}). Se recrea.",
+                player.getGameProfile().getName(), existing != null);
         recall(player, record, existing, data);
     }
 
     /** Recoge el slime (si esta cargado en otro sitio) y lo vuelve a crear junto al jugador. */
-    private static void recall(ServerPlayer player, SlimeGodSavedData.Record record,
-                               SlimeGodEntity existing, SlimeGodSavedData data) {
+    private static boolean recall(ServerPlayer player, SlimeGodSavedData.Record record,
+                                  SlimeGodEntity existing, SlimeGodSavedData data) {
         CompoundTag snapshot = record.snapshot;
         if (existing != null) {
             CompoundTag fresh = snapshotOf(existing);
             if (fresh != null) {
                 snapshot = fresh;
             }
+        }
+        // Primero se crea el nuevo; el antiguo solo se elimina si el nuevo ha aparecido.
+        boolean ok = spawnNear(player, snapshot, data);
+        if (ok && existing != null) {
             existing.discard();
         }
-        spawnNear(player, snapshot, data);
+        return ok;
     }
 
     /**
@@ -216,36 +271,90 @@ public final class SlimeManager {
             }
             return;
         }
+        SlimeGodMod.LOGGER.info("[SLIME GOD] Slime duplicado/antiguo de {} eliminado (modo {}).", owner, record.mode);
         slime.discard(); // duplicado: el slime de este jugador es otro (o esta en la cabeza / en el orbe)
     }
 
     // ------------------------------------------------------------------ utilidades
 
-    /** Crea el slime junto al jugador (desde una copia guardada o nuevo) y lo marca como el activo. */
-    private static void spawnNear(ServerPlayer player, CompoundTag snapshot, SlimeGodSavedData data) {
+    /**
+     * Crea el slime junto al jugador (desde una copia guardada o nuevo) y lo marca como el activo.
+     * Solo se considera hecho si el juego ha aceptado de verdad la nueva entidad.
+     */
+    private static boolean spawnNear(ServerPlayer player, CompoundTag snapshot, SlimeGodSavedData data) {
         ServerLevel level = player.serverLevel();
-        SlimeGodEntity slime = null;
+        Vec3 spot = findSpot(player);
 
+        // 1) Desde la copia guardada (conserva color y, mas adelante, necesidades).
         if (snapshot != null && !snapshot.isEmpty()) {
             Optional<Entity> created = EntityType.create(snapshot, level);
             if (created.isPresent() && created.get() instanceof SlimeGodEntity restored) {
-                slime = restored;
-                slime.setUUID(UUID.randomUUID()); // nueva identidad: el slime antiguo, si sigue en algun chunk, se autodestruira
+                restored.setUUID(UUID.randomUUID()); // nueva identidad: el antiguo, si sigue en algun chunk, se autodestruira
+                if (place(player, level, restored, spot, data, snapshot)) {
+                    return true;
+                }
+                SlimeGodMod.LOGGER.warn("[SLIME GOD] No se pudo anadir el slime restaurado; se prueba con uno nuevo.");
+            } else {
+                SlimeGodMod.LOGGER.warn("[SLIME GOD] No se pudo restaurar el slime desde su copia; se prueba con uno nuevo.");
             }
-        }
-        if (slime == null) {
-            slime = ModEntities.SLIME_GOD.get().create(level);
-            if (slime == null) {
-                return;
-            }
-            slime.tame(player);
         }
 
-        slime.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
+        // 2) Uno nuevo (si lo anterior fallo, conserva el color de la copia si lo tenia).
+        SlimeGodEntity fresh = ModEntities.SLIME_GOD.get().create(level);
+        if (fresh == null) {
+            SlimeGodMod.LOGGER.error("[SLIME GOD] No se pudo crear la entidad del slime.");
+            return false;
+        }
+        fresh.tame(player);
+        if (snapshot != null && snapshot.contains("SlimeColor")) {
+            fresh.setColor(snapshot.getInt("SlimeColor"));
+        }
+        if (place(player, level, fresh, spot, data, snapshot)) {
+            return true;
+        }
+        SlimeGodMod.LOGGER.error("[SLIME GOD] El juego rechazo al slime nuevo en {}.", spot);
+        return false;
+    }
+
+    private static boolean place(ServerPlayer player, ServerLevel level, SlimeGodEntity slime, Vec3 spot,
+                                 SlimeGodSavedData data, CompoundTag snapshot) {
+        slime.moveTo(spot.x, spot.y, spot.z, player.getYRot(), 0.0F);
         slime.setDeltaMovement(0.0D, 0.0D, 0.0D);
         slime.fallDistance = 0.0F;
+        if (!level.addFreshEntity(slime)) {
+            return false;
+        }
         data.setWorld(player.getUUID(), slime.getUUID(), snapshot);
-        level.addFreshEntity(slime);
+        LAST_SPAWN.put(player.getUUID(), level.getGameTime());
+        SlimeGodMod.LOGGER.info("[SLIME GOD] Slime de {} creado en {} ({}).",
+                player.getGameProfile().getName(), spot, level.dimension().location());
+        return true;
+    }
+
+    /** Un sitio libre delante del jugador (para que se vea y no aparezca dentro de el). */
+    private static Vec3 findSpot(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Vec3 look = player.getLookAngle();
+        double dx = look.x;
+        double dz = look.z;
+        double len = Math.sqrt(dx * dx + dz * dz);
+        if (len < 1.0E-3D) {
+            dx = 0.0D;
+            dz = 1.0D;
+            len = 1.0D;
+        }
+        dx /= len;
+        dz /= len;
+        for (double distance : new double[]{1.5D, 1.0D, 2.0D, 0.5D}) {
+            double x = player.getX() + dx * distance;
+            double z = player.getZ() + dz * distance;
+            double y = player.getY();
+            AABB box = new AABB(x - 0.31D, y, z - 0.31D, x + 0.31D, y + 0.44D, z + 0.31D);
+            if (level.noCollision(box)) {
+                return new Vec3(x, y, z);
+            }
+        }
+        return player.position();
     }
 
     private static int colorOf(CompoundTag snapshot) {

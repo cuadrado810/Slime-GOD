@@ -1,14 +1,14 @@
 # PROJECT_STATUS — SLIME GOD
 
 Documento para continuar el desarrollo en una conversación nueva sin explicar todo desde cero.
-Refleja el estado del proyecto en la versión **Fase 1.11 (slime-gorro, siempre disponible, vuelve al orbe al morir)**.
+Refleja el estado del proyecto en la versión **Fase 1.12 (slime-gorro, siempre disponible, vuelve al orbe al morir; corrección del teletransporte lejano)**.
 Todo lo que aparece aquí ocurrió realmente en el desarrollo; lo que **no** se ha podido comprobar está marcado como tal.
 
 ---
 
 ## 0. Cómo usar este documento en una conversación nueva
 
-Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.11.zip`** (o el proyecto actual). Después di, por ejemplo:
+Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.12.zip`** (o el proyecto actual). Después di, por ejemplo:
 "Estoy desarrollando el mod SLIME GOD. Lee PROJECT_STATUS.md: ahí está todo. Continuamos desde el siguiente paso."
 
 Reglas de trabajo que el usuario pidió desde el principio (respétalas):
@@ -62,7 +62,7 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 
 ---
 
-## 3. Qué está implementado (Fase 1.11)
+## 3. Qué está implementado (Fase 1.12)
 
 | Funcionalidad | Estado |
 |---|---|
@@ -155,7 +155,8 @@ Recursos (`src/main/resources/assets/slimegod/`):
 
 **NO comprobado:**
 - **Fase 1.10 (slime como pasajero en la cabeza), probada por el usuario:** subir a la cabeza funcionó, pero se veía mal al **nadar y volar con elytros** (el slime no quedaba en la cabeza) y **se desmontaba al cruzar portales** del Nether/End. Por eso se rehizo en la 1.11.
-- **La Fase 1.11 (slime-gorro, SavedData, mantenimiento, muerte) no se ha compilado ni probado.** Solo pasó la comprobación de sintaxis de Claude.
+- **Fase 1.11 probada por el usuario:** compila (tras corregir el import de `PlayerSkin`) y dijo "todo está bien hecho" **salvo un fallo**: al **teletransportarse muy lejos en el Overworld** (con `/tp`), el slime **no aparece a su lado**, ni solo ni usando el Orbe (el Orbe muestra el mensaje y las partículas/sonido, pero no aparece ningún slime). Causa **no confirmada**; hipótesis: se recreaba sin comprobar que el juego aceptara la entidad, justo tras el `/tp` (chunk del jugador aún sin cargar), o el slime antiguo quedaba cargado pero sin actualizarse (chunk de spawn) y nunca se consideraba perdido.
+- **Fase 1.12 (corrección del fallo anterior), sin probar:** `SlimeManager` rehecho: solo recrea el slime si el terreno del jugador está cargado; considera "atascado" un slime a más de 64 bloques; el Orbe solo lo "mueve" si está a menos de 32 bloques (si no, lo recrea); el slime nuevo solo cuenta si `addFreshEntity` lo acepta (si no, reintenta con uno nuevo sin copia, conservando el color); aparece 1,5 bloques delante del jugador en un sitio libre; el antiguo solo se elimina si el nuevo apareció; espera 5 s entre recreaciones; y todo deja mensajes `[SLIME GOD]` en `logs/latest.log`. Si vuelve a fallar, pedir al usuario las líneas `[SLIME GOD]` de `%appdata%\.minecraft\logs\latest.log`.
 - Rendimiento con varios slimes (cada slime dibuja 288 piezas + 2 ojos; no medido).
 - Comportamiento en servidor multijugador.
 - Cruce de dimensiones y chunks descargados (ver §6).
