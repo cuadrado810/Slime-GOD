@@ -5,6 +5,7 @@ import com.slimegod.client.model.SlimeGodModel;
 import com.slimegod.client.render.SlimeGodRenderer;
 import com.slimegod.client.render.SlimeHatLayer;
 import com.slimegod.registry.ModEntities;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.neoforged.api.distmarker.Dist;
@@ -35,5 +36,6 @@ public class ClientSetup {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SLIME_GOD.get(), SlimeGodRenderer::new);
+        event.registerEntityRenderer(ModEntities.PLAY_BALL.get(), ThrownItemRenderer::new);
     }
 }

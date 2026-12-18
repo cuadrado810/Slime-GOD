@@ -1,6 +1,7 @@
 package com.slimegod.registry;
 
 import com.slimegod.SlimeGodMod;
+import com.slimegod.entity.PlayBallEntity;
 import com.slimegod.entity.SlimeGodEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
@@ -19,4 +20,13 @@ public class ModEntities {
                             .sized(0.62F, 0.44F)
                             .clientTrackingRange(10)
                             .build("slime_god"));
+
+    /** La pelota cuando va volando. */
+    public static final DeferredHolder<EntityType<?>, EntityType<PlayBallEntity>> PLAY_BALL =
+            ENTITY_TYPES.register("play_ball", () ->
+                    EntityType.Builder.<PlayBallEntity>of(PlayBallEntity::new, MobCategory.MISC)
+                            .sized(0.25F, 0.25F)
+                            .clientTrackingRange(4)
+                            .updateInterval(10)
+                            .build("play_ball"));
 }

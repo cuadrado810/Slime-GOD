@@ -142,6 +142,7 @@ public final class SlimeManager {
         player.serverLevel().sendParticles(ParticleTypes.ITEM_SLIME,
                 slime.getX(), slime.getY() + 0.2D, slime.getZ(), 10, 0.2D, 0.1D, 0.2D, 0.05D);
         slime.playSound(SoundEvents.SLIME_SQUISH_SMALL, 0.8F, 1.2F);
+        slime.dropCarriedBall();
         slime.discard();
         syncHat(player, true, colorOf(snapshot));
         player.displayClientMessage(Component.translatable("message.slimegod.hat.on"), true);
@@ -183,6 +184,7 @@ public final class SlimeManager {
                 }
                 ((ServerLevel) entity.level()).sendParticles(ParticleTypes.ITEM_SLIME,
                         entity.getX(), entity.getY() + 0.2D, entity.getZ(), 12, 0.2D, 0.1D, 0.2D, 0.05D);
+                entity.dropCarriedBall();
                 entity.discard();
             }
         }
@@ -240,6 +242,7 @@ public final class SlimeManager {
         // Primero se crea el nuevo; el antiguo solo se elimina si el nuevo ha aparecido.
         boolean ok = spawnNear(player, snapshot, data);
         if (ok && existing != null) {
+            existing.dropCarriedBall();
             existing.discard();
         }
         return ok;

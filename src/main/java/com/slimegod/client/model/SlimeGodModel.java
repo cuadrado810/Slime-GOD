@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.appearance.PetColors;
+import com.slimegod.entity.appearance.SlimeExpression;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -49,11 +50,30 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final int ATLAS_COLS = 16;
     private static final int BLOCK_W = 8;
     private static final int BLOCK_H = 4;
+    /** Bloques 0 (ojos) y 1 (mejillas rosas) son fijos; los cubitos empiezan en el 2. */
+    private static final int FIRST_VOXEL_BLOCK = 2;
+
+    // ---- Caras. Posiciones (x, y) del CENTRO de cada pixel, en pixeles; y hacia arriba desde el suelo ----
+    private static final int DARK_PIXELS = 6;
+    private static final int PINK_PIXELS = 4;
+    private static final float[][] NO_PIXELS = {};
+    /** Contento: "^ ^". */
+    private static final float[][] HAPPY_PIXELS = {
+            {-2.5F, 3.5F}, {-3.5F, 2.5F}, {-1.5F, 2.5F}, {2.5F, 3.5F}, {1.5F, 2.5F}, {3.5F, 2.5F}};
+    /** Enfadado: "> <". */
+    private static final float[][] ANGRY_PIXELS = {
+            {-3.5F, 3.5F}, {-2.5F, 2.5F}, {-3.5F, 1.5F}, {3.5F, 3.5F}, {2.5F, 2.5F}, {3.5F, 1.5F}};
+    /** Dormido / sin energia: "- -". */
+    private static final float[][] SLEEPING_PIXELS = {
+            {-2.5F, 2.5F}, {-1.5F, 2.5F}, {1.5F, 2.5F}, {2.5F, 2.5F}};
+    /** Cariño: mejillas rosas debajo y fuera de los ojos (los ojos normales siguen puestos). */
+    private static final float[][] BLUSH_PIXELS = {
+            {-3.5F, 1.5F}, {-2.5F, 1.5F}, {2.5F, 1.5F}, {3.5F, 1.5F}};
 
     // ---- Datos de los cubitos, leidos de SwarmData ----
     private static final int COUNT = SwarmData.VOXELS.length;
     private static final int TEX_W = ATLAS_COLS * BLOCK_W;
-    private static final int TEX_H = ((COUNT + 1 + ATLAS_COLS - 1) / ATLAS_COLS) * BLOCK_H;
+    private static final int TEX_H = ((COUNT + FIRST_VOXEL_BLOCK + ATLAS_COLS - 1) / ATLAS_COLS) * BLOCK_H;
     private static final float[] X = new float[COUNT];
     private static final float[] Y = new float[COUNT];
     private static final float[] Z = new float[COUNT];
@@ -81,6 +101,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private final ModelPart[] voxels = new ModelPart[COUNT];
     private final ModelPart eyeLeft;
     private final ModelPart eyeRight;
+    /** Pixeles de 1 x 1 para dibujar las caras: oscuros (ojos/cejas) y rosas (mejillas). */
+    private final ModelPart[] darkPixels = new ModelPart[DARK_PIXELS];
+    private final ModelPart[] pinkPixels = new ModelPart[PINK_PIXELS];
 
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
@@ -95,6 +118,12 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         }
         this.eyeLeft = this.body.getChild("eye_left");
         this.eyeRight = this.body.getChild("eye_right");
+        for (int i = 0; i < DARK_PIXELS; i++) {
+            this.darkPixels[i] = this.body.getChild("px_d" + i);
+        }
+        for (int i = 0; i < PINK_PIXELS; i++) {
+            this.pinkPixels[i] = this.body.getChild("px_p" + i);
+        }
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -105,7 +134,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         PartDefinition swarm = body.addOrReplaceChild("swarm", CubeListBuilder.create(), PartPose.ZERO);
 
         for (int i = 0; i < COUNT; i++) {
-            int block = i + 1;   // el bloque 0 es de los ojos
+            int block = i + FIRST_VOXEL_BLOCK;   // los bloques 0 y 1 son de los ojos y las mejillas
             int u = (block % ATLAS_COLS) * BLOCK_W;
             int v = (block / ATLAS_COLS) * BLOCK_H;
             swarm.addOrReplaceChild("v" + i,
@@ -122,13 +151,25 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
                 PartPose.offset(1.5F, -3.0F, EYE_Z));
 
+        // Pixeles sueltos para las otras expresiones (planos de 1 x 1): oscuros = bloque 0, rosas = bloque 1.
+        for (int i = 0; i < DARK_PIXELS; i++) {
+            body.addOrReplaceChild("px_d" + i,
+                    CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -0.5F, 0.0F, 1.0F, 1.0F, 0.0F),
+                    PartPose.offset(0.0F, -3.0F, EYE_Z));
+        }
+        for (int i = 0; i < PINK_PIXELS; i++) {
+            body.addOrReplaceChild("px_p" + i,
+                    CubeListBuilder.create().texOffs(BLOCK_W, 0).addBox(-0.5F, -0.5F, 0.0F, 1.0F, 1.0F, 0.0F),
+                    PartPose.offset(0.0F, -3.0F, EYE_Z));
+        }
+
         return LayerDefinition.create(mesh, TEX_W, TEX_H);
     }
 
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        this.animate(entity.getColor(), false, entity.tickCount, entity.getId(),
+        this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
                 limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
     }
 
@@ -138,7 +179,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
      * @param still  true si va en la cabeza de un jugador: no se desliza aunque el jugador se mueva
      * @param blinkSeed numero que desfasa el parpadeo para que no todos parpadeen a la vez
      */
-    public void animate(int color, boolean still, int tickCount, int blinkSeed,
+    public void animate(int color, boolean still, int tickCount, int blinkSeed, SlimeExpression expression,
                         float limbSwing, float limbSwingAmount, float ageInTicks,
                         float netHeadYaw, float headPitch) {
         // Sin teñir: atlas en color sin tinte. Teñido: atlas gris x color del tinte (algo aclarado,
@@ -191,19 +232,47 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
             part.z = z;
         }
 
-        // Ojos: miran ligeramente hacia donde mira la cabeza (siempre dentro de la cara).
+        // Cara. Los ojos miran ligeramente hacia donde mira la cabeza (siempre dentro de la cara).
         float lookX = Mth.clamp(netHeadYaw / 40.0F, -1.0F, 1.0F) * 0.45F;
         float lookY = Mth.clamp(headPitch / 40.0F, -1.0F, 1.0F) * 0.3F;
-        this.eyeLeft.x = -1.5F + lookX;
-        this.eyeRight.x = 1.5F + lookX;
-        this.eyeLeft.y = -3.0F + lookY;
-        this.eyeRight.y = -3.0F + lookY;
 
-        // Parpadeo: cada ~5 s cierra los ojos unos 4 ticks (desfasado por entidad para que no sincronicen).
-        boolean blinking = (tickCount + blinkSeed * 37) % 100 < 4;
-        float eyeOpen = blinking ? 0.12F : 1.0F;
-        this.eyeLeft.yScale = eyeOpen;
-        this.eyeRight.yScale = eyeOpen;
+        // Normal y cariño: los dos ojos altos de 1 x 2 (con parpadeo). Las demas expresiones usan pixeles sueltos.
+        boolean tallEyes = expression == SlimeExpression.NEUTRAL || expression == SlimeExpression.LOVE;
+        this.eyeLeft.visible = tallEyes;
+        this.eyeRight.visible = tallEyes;
+        if (tallEyes) {
+            this.eyeLeft.x = -1.5F + lookX;
+            this.eyeRight.x = 1.5F + lookX;
+            this.eyeLeft.y = -3.0F + lookY;
+            this.eyeRight.y = -3.0F + lookY;
+            // Parpadeo: cada ~5 s cierra los ojos unos 4 ticks (desfasado para que no sincronicen).
+            boolean blinking = (tickCount + blinkSeed * 37) % 100 < 4;
+            float eyeOpen = blinking ? 0.12F : 1.0F;
+            this.eyeLeft.yScale = eyeOpen;
+            this.eyeRight.yScale = eyeOpen;
+        }
+
+        float[][] dark = switch (expression) {
+            case HAPPY -> HAPPY_PIXELS;
+            case ANGRY -> ANGRY_PIXELS;
+            case SLEEPING -> SLEEPING_PIXELS;
+            default -> NO_PIXELS;
+        };
+        float[][] pink = expression == SlimeExpression.LOVE ? BLUSH_PIXELS : NO_PIXELS;
+        placePixels(this.darkPixels, dark, lookX, lookY);
+        placePixels(this.pinkPixels, pink, lookX, lookY);
+    }
+
+    private static void placePixels(ModelPart[] parts, float[][] pattern, float lookX, float lookY) {
+        for (int i = 0; i < parts.length; i++) {
+            if (i < pattern.length) {
+                parts[i].visible = true;
+                parts[i].x = pattern[i][0] + lookX;
+                parts[i].y = -pattern[i][1] + lookY;
+            } else {
+                parts[i].visible = false;
+            }
+        }
     }
 
     public void setTintEnabled(boolean enabled) {

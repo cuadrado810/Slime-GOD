@@ -15,6 +15,9 @@ public class ModCreativeTabs {
             CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.slimegod"))
                     .icon(() -> ModItems.SUMMON_ORB.get().getDefaultInstance())
-                    .displayItems((parameters, output) -> output.accept(ModItems.SUMMON_ORB.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(ModItems.SUMMON_ORB.get());
+                        output.accept(ModItems.PLAY_BALL.get());
+                    })
                     .build());
 }

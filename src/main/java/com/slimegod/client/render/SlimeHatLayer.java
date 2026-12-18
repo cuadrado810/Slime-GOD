@@ -6,6 +6,7 @@ import com.slimegod.SlimeGodMod;
 import com.slimegod.client.ClientHatState;
 import com.slimegod.client.model.SlimeGodModel;
 import com.slimegod.entity.appearance.PetColors;
+import com.slimegod.entity.appearance.SlimeExpression;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -57,7 +58,8 @@ public class SlimeHatLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
         poseStack.translate(0.0F, -1.5F, 0.0F);
 
         boolean undyed = PetColors.isDefault(color);
-        this.model.animate(color, true, player.tickCount, player.getId(), 0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
+        this.model.animate(color, true, player.tickCount, player.getId(), SlimeExpression.NEUTRAL,
+                0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
 
         VertexConsumer body = bufferSource.getBuffer(RenderType.entityCutoutNoCull(undyed ? TEXTURE : TEXTURE_DYED));
         this.model.setTintEnabled(true);

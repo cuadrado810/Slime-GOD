@@ -1,4 +1,4 @@
-# SLIME GOD — Fase 1.12 (slime-gorro y slime siempre disponible)
+# SLIME GOD — Fase 2 (hambre, afecto y pelota)
 
 Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 
@@ -15,6 +15,7 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 - **Slime-gorro (Fase 1.11):** Shift + clic derecho con la mano vacía sobre tu slime y se pone en tu cabeza como un gorro, anclado a ella (sigue la cabeza al nadar, volar con elytros o agacharte). En el inventario aparece un botón (esquina superior derecha, junto a "Crafting") para bajarlo.
 - **Siempre disponible:** si te alejas muchísimo, el chunk del slime se descarga o cambias de dimensión (portales), el slime aparece junto a ti en menos de un segundo. Solo hay uno por jugador.
 - **Al morir**, tu slime vuelve a su orbe; usa el Orbe para sacarlo de nuevo.
+- **Cuidado (Fase 2):** el slime tiene **hambre** (se vacía en unos 60 minutos) y **afecto**. Come cualquier comida (clic derecho con la comida en la mano). Para subir el afecto se juega con él: fabrica la **Pelota del slime** (una bola de slime rodeada de 8 bloques de lana blanca), lánzala con clic derecho (o suéltala con Q) y el slime la busca y te la trae. La cara cambia según cómo esté.
 - Ítem **provisional** para invocarlo: *Orbe de invocación* (pestaña creativa "SLIME GOD").
 
 ## Qué probar en el juego
@@ -32,6 +33,13 @@ Mod para **Minecraft Java 1.21.1 · NeoForge 21.1.268**.
 4. Abre el inventario (E): arriba a la derecha, junto a "Crafting", debe haber un botón; púlsalo y el slime baja a tu lado.
 5. Con el slime en el suelo, aléjate muchísimo (o cambia de dimensión): debe aparecer a tu lado en un segundo aproximadamente.
 6. Muere: el slime desaparece y al reaparecer te avisa de que está en su orbe. Usa el Orbe y vuelve a salir.
+
+## Qué probar de la Fase 2
+1. Fabrica la pelota (bola de slime en el centro, lana blanca alrededor) o cógela de la pestaña creativa SLIME GOD.
+2. Lánzala con clic derecho: el slime debe ir a por ella, recogerla y dejártela a los pies. Verás corazones.
+3. Dale de comer con clic derecho con cualquier comida: se la come y se pone contento (cara "^ ^"). Si no tiene hambre, te avisa.
+4. Si juegas mucho, el afecto sube y la cara pasa a cariño (mejillas rosas).
+5. Con mucha hambre (menos de 20 de 100) se queda sin energía: cara "– –", más lento y pasa de la pelota. En `PetNeeds.java` puedes acelerar el hambre para probarlo.
 
 ## Si el slime no aparece
 El mod escribe en el registro del juego mensajes que empiezan por `[SLIME GOD]`. Está en `%appdata%\.minecraft\logs\latest.log` (ábrelo con el Bloc de notas y busca "SLIME GOD"). Si algo falla, copia esas líneas.

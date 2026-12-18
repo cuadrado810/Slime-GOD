@@ -1,14 +1,14 @@
 # PROJECT_STATUS — SLIME GOD
 
 Documento para continuar el desarrollo en una conversación nueva sin explicar todo desde cero.
-Refleja el estado del proyecto en la versión **Fase 1.12 (slime-gorro, siempre disponible, vuelve al orbe al morir; corrección del teletransporte lejano)**.
+Refleja el estado del proyecto en la versión **Fase 2 (hambre, afecto y pelota)**.
 Todo lo que aparece aquí ocurrió realmente en el desarrollo; lo que **no** se ha podido comprobar está marcado como tal.
 
 ---
 
 ## 0. Cómo usar este documento en una conversación nueva
 
-Sube a la conversación nueva: **este archivo** y **`slimegod-fase1.12.zip`** (o el proyecto actual). Después di, por ejemplo:
+Sube a la conversación nueva: **este archivo** y **`slimegod-fase2.zip`** (o el proyecto actual). Después di, por ejemplo:
 "Estoy desarrollando el mod SLIME GOD. Lee PROJECT_STATUS.md: ahí está todo. Continuamos desde el siguiente paso."
 
 Reglas de trabajo que el usuario pidió desde el principio (respétalas):
@@ -62,7 +62,7 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 
 ---
 
-## 3. Qué está implementado (Fase 1.12)
+## 3. Qué está implementado (Fase 2)
 
 | Funcionalidad | Estado |
 |---|---|
@@ -83,6 +83,11 @@ Mod de una **mascota slime** compañera del jugador, con personalidad, necesidad
 | **Botón en el inventario** (esquina superior derecha, junto a "Crafting", solo visible con el slime-gorro puesto) que lo baja; envía un mensaje de red al servidor | Implementado (**no probado**; solo inventario de supervivencia) |
 | **Un slime por jugador, siempre disponible:** el registro del slime de cada jugador está en datos del mundo (`SlimeGodSavedData`) con una copia (snapshot) de su estado. Cada segundo, si el slime no está cargado (chunk descargado, lejos) o está en **otra dimensión**, se vuelve a crear junto al jugador; el antiguo, si reaparece, se autodestruye (duplicados eliminados) | Implementado (**no probado**) |
 | **Al morir el jugador, el slime vuelve a su orbe** (se guarda en los datos, esté donde esté, también en otra dimensión); se invoca de nuevo con el Orbe | Implementado (**no probado**) |
+| **Necesidades (Fase 2):** HAMBRE y AFECTO (0 a 100). Hambre: baja de 100 a 0 en **60 min** de juego (decisión del usuario). Afecto: baja de 100 a 0 en 90 min (**provisional**). Solo pasa el tiempo mientras el slime está en el mundo (no en el gorro ni en el orbe). Se guardan en el NBT del slime (y por tanto en su snapshot) | Implementado (**no probado**) |
+| **Comer:** clic derecho del dueño con **cualquier comida** (cualquier ítem con componente `FOOD`): sube el hambre `nutrición × 5` puntos (**provisional**) y el afecto +5; no come si está lleno (≥ 95) y avisa | Implementado (**no probado**) |
+| **Pelota:** ítem nuevo `play_ball` (receta: **bola de slime rodeada de 8 bloques de lana blanca**, decisión del usuario). Clic derecho la lanza (como una bola de nieve, sin daño); al caer, o al soltarla con Q, el slime va a buscarla, la recoge, **te la trae** y la deja a tus pies. Eso sube el afecto **+25** (**provisional**; más que comer, como pidió el usuario) | Implementado (**no probado**) |
+| **Expresiones activadas:** hambre ≤ 20 → cara "dormido/sin energía" (– –); afecto ≥ 90 → cariño (mejillas rosas); afecto ≥ 60 → feliz (^ ^); si no, neutral; reacciones temporales: feliz al comer (3 s), cariño al traer la pelota (5 s). El enfadado (> <) está dibujado pero **no se usa**. La **asignación de caras a estados es provisional** (no la decidió el usuario) | Implementado (**no probado**) |
+| **Efectos del hambre (provisionales):** con hambre ≤ 20 se mueve más despacio (velocidad 0,30 → 0,21; sin nada de hambre 0,15) y **pasa de la pelota**. Nunca abandona ni muere de hambre | Implementado (**no probado**) |
 | Protección provisional: **inmune a todo daño** excepto `/kill` | Implementado (provisional) |
 | Si cae al vacío, vuelve junto a su dueño | Implementado |
 | Sin sonido de pasos (se desliza); sonidos de slime pequeño al recibir daño/morir | Implementado |
@@ -122,6 +127,10 @@ Código Java (`src/main/java/com/slimegod/`):
 | `client/model/SlimeGodModel` | Modelo/animación: 288 `ModelPart` (uno por cubito) + 2 ojos. Lee `SwarmData`. Constantes `JITTER`, `SHIMMER` y `EYE_Z` ajustables. |
 | `client/model/SwarmData` | **GENERADO** por el script: una línea por cubito `"x y z quieto fase rotX rotY rotZ"` (la marca `quieto` vale 0 en todos). No editar a mano. |
 | `client/render/SlimeGodRenderer` | Renderizador (`MobRenderer`); elige textura en color (sin teñir) o gris (teñido); añade la capa de brillos. |
+| `pet/needs/PetNeeds` | Hambre y afecto: valores, paso del tiempo, `feed()`, `play()`, guardado NBT. **Todas las constantes ajustables están arriba** (las marcadas PROVISIONAL no las decidió el usuario). |
+| `pet/play/FetchBallGoal` | IA del juego: busca una pelota en el suelo (radio 16), va, la recoge, vuelve con el dueño y se la entrega (`deliverBall`). Se rinde a los 25 s. Ignora la última pelota que dejó él mismo hasta que alguien la recoja. |
+| `entity/PlayBallEntity` | La pelota volando (`ThrowableItemProjectile`); al chocar se convierte en ítem en el suelo. |
+| `item/PlayBallItem` | Ítem `play_ball`: lo lanza al usar y consume 1. |
 | `client/PerchButtonHandler` | Añade el botón (ImageButton 11 x 10 en x=158, y=6 del inventario) al `InventoryScreen`; lo muestra solo si `ClientHatState` dice que el jugador lleva el slime-gorro; envía `DismountSlimePayload`; limpia `ClientHatState` al salir del mundo. |
 | `client/ClientHatState` | Contenedor (sin clases gráficas) de qué jugadores llevan el slime-gorro y de qué color, según avisa el servidor. |
 | `client/render/SlimeHatLayer` | Capa de render del **jugador**: dibuja el slime anclado a `PlayerModel.head` (escala `HAT_SCALE` 0,8; separación `HAT_LIFT`). Se añade a los modelos de jugador en `ClientSetup.addPlayerLayers`. |
@@ -132,7 +141,7 @@ Código Java (`src/main/java/com/slimegod/`):
 | `network/DismountSlimePayload` | Mensaje cliente → servidor "bájame el slime" (llama a `SlimeManager.takeOffHead`). |
 | `network/ModNetwork` | Registra los dos mensajes (`RegisterPayloadHandlersEvent`, versión de protocolo "2"). |
 | `client/render/SlimeGodHighlightLayer` | Capa que dibuja los brillos blancos sin tinte encima del slime teñido. |
-| `client/animation`, `client/ui`, `pet/needs`, `pet/regeneration`, `pet/skills` | **Solo `package-info.java`**: carpetas reservadas para las fases futuras. Sin lógica. |
+| `client/animation`, `client/ui`, `pet/regeneration`, `pet/skills` | **Solo `package-info.java`**: carpetas reservadas para las fases futuras. Sin lógica. |
 
 Recursos (`src/main/resources/assets/slimegod/`):
 - `textures/entity/slime_god.png` — atlas de color (128 × 76).
@@ -156,7 +165,7 @@ Recursos (`src/main/resources/assets/slimegod/`):
 **NO comprobado:**
 - **Fase 1.10 (slime como pasajero en la cabeza), probada por el usuario:** subir a la cabeza funcionó, pero se veía mal al **nadar y volar con elytros** (el slime no quedaba en la cabeza) y **se desmontaba al cruzar portales** del Nether/End. Por eso se rehizo en la 1.11.
 - **Fase 1.11 probada por el usuario:** compila (tras corregir el import de `PlayerSkin`) y dijo "todo está bien hecho" **salvo un fallo**: al **teletransportarse muy lejos en el Overworld** (con `/tp`), el slime **no aparece a su lado**, ni solo ni usando el Orbe (el Orbe muestra el mensaje y las partículas/sonido, pero no aparece ningún slime). Causa **no confirmada**; hipótesis: se recreaba sin comprobar que el juego aceptara la entidad, justo tras el `/tp` (chunk del jugador aún sin cargar), o el slime antiguo quedaba cargado pero sin actualizarse (chunk de spawn) y nunca se consideraba perdido.
-- **Fase 1.12 (corrección del fallo anterior), sin probar:** `SlimeManager` rehecho: solo recrea el slime si el terreno del jugador está cargado; considera "atascado" un slime a más de 64 bloques; el Orbe solo lo "mueve" si está a menos de 32 bloques (si no, lo recrea); el slime nuevo solo cuenta si `addFreshEntity` lo acepta (si no, reintenta con uno nuevo sin copia, conservando el color); aparece 1,5 bloques delante del jugador en un sitio libre; el antiguo solo se elimina si el nuevo apareció; espera 5 s entre recreaciones; y todo deja mensajes `[SLIME GOD]` en `logs/latest.log`. Si vuelve a fallar, pedir al usuario las líneas `[SLIME GOD]` de `%appdata%\.minecraft\logs\latest.log`.
+- **Fase 1.12 (corrección del fallo anterior): CONFIRMADA por el usuario ("se arregló"):** el slime ya aparece a su lado tras teletransportarse lejos. Contenido de la corrección: `SlimeManager` rehecho: solo recrea el slime si el terreno del jugador está cargado; considera "atascado" un slime a más de 64 bloques; el Orbe solo lo "mueve" si está a menos de 32 bloques (si no, lo recrea); el slime nuevo solo cuenta si `addFreshEntity` lo acepta (si no, reintenta con uno nuevo sin copia, conservando el color); aparece 1,5 bloques delante del jugador en un sitio libre; el antiguo solo se elimina si el nuevo apareció; espera 5 s entre recreaciones; y todo deja mensajes `[SLIME GOD]` en `logs/latest.log`. (Si volviera a fallar, pedir al usuario las líneas `[SLIME GOD]` de `%appdata%\.minecraft\logs\latest.log`.)
 - Rendimiento con varios slimes (cada slime dibuja 288 piezas + 2 ojos; no medido).
 - Comportamiento en servidor multijugador.
 - Cruce de dimensiones y chunks descargados (ver §6).
@@ -165,7 +174,8 @@ Recursos (`src/main/resources/assets/slimegod/`):
 
 ## 6. Errores conocidos y limitaciones
 
-0. **Fase 1.11 sin probar.** Puntos de riesgo concretos:
+00. **Fase 2 sin probar (nada compilado ni visto en el juego).** Puntos de riesgo: nombres de API (`DataComponents.FOOD`, `ThrowableItemProjectile`, `ItemStack.consume`, `getCraftingRemainingItem`, receta en `data/slimegod/recipe/`); caras hechas con **píxeles sueltos de 1 x 1** colocados delante de la cara (posiciones calculadas, no vistas); el slime pasa de la pelota si le hace falta pelota cerca y está en el límite de 16 bloques; si se rinde con la pelota, la suelta donde esté; la pelota que lleva el slime **no se dibuja** (solo desaparece del suelo y reaparece al entregarla); el slime **no come ítems del suelo**, solo de la mano; no hay GUI para ver hambre/afecto (Fase 4).
+0. **Fase 1.11/1.12 (confirmada por el usuario salvo lo marcado).** Puntos de riesgo que se listaron entonces:
    - `renderer.addLayer(...)` sobre `PlayerRenderer` desde el evento `AddLayers` (se asume público por un access transformer de NeoForge) y `event.getSkins()/getSkin(...)`.
    - Posición del gorro (`HAT_SCALE`, `HAT_LIFT`, y la traslación de 1,5 bloques que sitúa el suelo del slime sobre la coronilla): calculada, no vista; puede quedar torcida o hundida.
    - `SavedData.Factory` con `DataFixTypes` a `null`, `EntityType.create(CompoundTag, Level)` para restaurar el slime desde su copia, y `PacketDistributor.sendToPlayersTrackingEntityAndSelf`.
@@ -217,7 +227,7 @@ Por fases, según el plan acordado con el usuario:
 
 - **Fase 1.9 (actual):** que el usuario compile y pruebe el enjambre; ajustar `JITTER`/`SHIMMER`/`EYE_Z` y arreglar lo que salga.
 - **Hombros:** a futuro, un botón para elegir cabeza / hombro derecho / hombro izquierdo (el usuario lo pidió explícitamente "más a futuro"; de momento solo cabeza).
-- **Fase 2 — Necesidades y afecto (NO empezada: faltan decisiones del usuario, ver preguntas en §9):** hambre, afecto y juego; cómo afectan al comportamiento y a las estadísticas; activar las expresiones (`SlimeExpression`) y definir cómo cambian los ojos (los actuales son una tira de 1 × 2 px; habrá que decidir cómo dibujar feliz/enfadado/dormido/cariño). Símbolos flotantes (corazones, "zZ", "!!") como partículas.
+- **Fase 2 — Necesidades y afecto (HECHA, sin probar):** ver §3. **Aún sin implementar de la visión original:** que el slime "obedezca peor" con hambre/poco afecto (no hay órdenes todavía), que se acerque espontáneamente a su dueño cuando está contento, y las animaciones propias de comer/jugar (Fase 6); el símbolo flotante ("zZ", corazones) no existe aún. **Decisiones de diseño aún abiertas:** si el hambre/afecto deben avanzar también en el gorro o guardado, qué comidas dan más o menos, el ritmo real del afecto, y el mapa expresión-estado.
 - **Fase 3 — Derrota y regeneración:** la secuencia de dispersión de cubitos, núcleo que desaparece/reaparece, cooldown e inactividad, reagrupamiento. **Reutiliza los cubitos del enjambre** (por eso el enjambre se hizo antes). Sustituye la inmunidad provisional.
 - **Fase 4 — Interfaz:** pantalla de gestión con Shift + clic derecho.
 - **Fase 5 — Árbol de habilidades y especializaciones:** sistema base ampliable y una rama cada vez; **transformaciones** del slime.
@@ -229,12 +239,6 @@ Por fases, según el plan acordado con el usuario:
 
 ## 9. Siguiente paso recomendado
 
-1. **Validar la Fase 1.11** con el usuario: que suba el ZIP (¡y borre los archivos que se indiquen!), compile y pruebe la lista del README: gorro en la cabeza (nadar, elytros, agacharse), botón del inventario, portales del Nether/End con el gorro, alejarse mucho / cambiar de dimensión con el slime en el suelo (debe aparecer a su lado), y morir (el slime vuelve al orbe). Pedir capturas. Si sale un error de compilación, pedir el texto del paso "Compilar"; si falla algo visual, empezar por `SlimeHatLayer` (posición) y por `SlimeManager`.
-2. **Decisiones de diseño de la Fase 2** (el usuario las tiene que responder antes de programar; no inventarlas):
-   - **Comida:** qué acepta (p. ej. bolas de slime, cualquier comida, una lista concreta) y cuánto sacia.
-   - **Caricias: el usuario las DESCARTÓ.** Queda por decidir de dónde viene entonces el "afecto" del documento original (quitarlo, o que suba con la comida/el juego/el tiempo juntos). **Shift + clic derecho con mano vacía ya está ocupado** por el gorro; además hay que fijar el gesto de la interfaz de la Fase 4 (en el concepto original era Shift + clic derecho).
-   - **Respondido por el usuario:** puede comer **cualquier comida de Minecraft**; se juega **lanzándole un objeto y él va a buscarlo** (falta decidir qué objeto se lanza y cómo: p. ej. soltar un ítem con Q, o un ítem concreto).
-   - **Juego:** en qué consiste jugar con él.
-   - **Ritmo y efectos:** cada cuánto baja el hambre/afecto/juego, qué pasa en cada nivel (el concepto original solo da ideas generales: menos activo, obedece peor, menos entusiasmado) y qué expresión muestra en cada estado (ya existen las expresiones en el enum `SlimeExpression`, pero los ojos actuales son solo una tira de 1 x 2 píxeles: hay que decidir cómo dibujar feliz/enfadado/dormido/cariño).
-   - Proponer un primer alcance pequeño: p. ej. solo hambre + expresiones, probar, y luego afecto y juego.
-3. Más adelante: Fase 3 (derrota/regeneración con los cubitos), botón para elegir cabeza/hombro derecho/hombro izquierdo, etc. (ver §8).
+1. **Validar la Fase 2** con el usuario: que suba el ZIP (no hay archivos que borrar), compile y pruebe: fabricar la pelota (bola de slime + 8 lana blanca), lanzarla y ver que el slime la trae; darle de comer cualquier comida; ver las caras (feliz tras comer, cariño tras traer la pelota, "sin energía" con hambre ≤ 20: se puede forzar esperando 48 minutos o ajustando `HUNGER_PER_TICK` en `PetNeeds`); comprobar que no se rompe el gorro, el botón ni el teletransporte. Pedir capturas. Si sale error de compilación, pedir el texto del paso "Compilar".
+2. **Ajustar con él los valores provisionales** (§3 y `PetNeeds`): ritmo del afecto, cuánto sacia cada comida, qué cara va con qué estado, si el enfadado se usa, y si las necesidades deben pasar también con el slime en el gorro o guardado.
+3. Siguientes fases según el plan: **Fase 3** (derrota y regeneración con los cubitos), **Fase 4** (interfaz; hay que decidir otro gesto distinto de Shift + clic derecho con mano vacía, que ya es el gorro), **Fase 5** (habilidades y transformaciones), **Fase 6** (animaciones extra). Pendiente aparte: botón para elegir cabeza / hombro derecho / hombro izquierdo.

@@ -3,7 +3,10 @@ package com.slimegod.entity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
 import com.slimegod.manager.SlimeManager;
+import com.slimegod.pet.needs.PetNeeds;
+import com.slimegod.pet.play.FetchBallGoal;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -32,7 +35,9 @@ import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -52,6 +57,24 @@ public class SlimeGodEntity extends TamableAnimal {
 
     private static final EntityDataAccessor<Integer> DATA_COLOR =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+
+    /** Expresion que muestra el slime (ordinal de SlimeExpression); la decide el servidor. */
+    private static final EntityDataAccessor<Integer> DATA_EXPRESSION =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+
+    /** Velocidades segun el hambre (PROVISIONAL: "con hambre es menos activo"). */
+    private static final double SPEED_NORMAL = 0.30D;
+    private static final double SPEED_HUNGRY = 0.21D;
+    private static final double SPEED_STARVING = 0.15D;
+
+    private final PetNeeds needs = new PetNeeds();
+    /** La pelota que lleva en este momento, si esta jugando. */
+    private ItemStack carriedBall = ItemStack.EMPTY;
+    /** La ultima pelota que dejo el: la ignora hasta que se recoja, para no repetir el juego sin parar. */
+    private UUID ignoredBall;
+    /** Reaccion temporal (por ejemplo contento tras comer). */
+    private int reactionTicks;
+    private SlimeExpression reaction = SlimeExpression.NEUTRAL;
 
     public SlimeGodEntity(EntityType<? extends SlimeGodEntity> type, Level level) {
         super(type, level);
@@ -75,10 +98,11 @@ public class SlimeGodEntity extends TamableAnimal {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         // Igual que un lobo: te sigue y, si te alejas mucho (12+ bloques), se teletransporta a ti.
-        this.goalSelector.addGoal(1, new FollowOwnerGoal(this, 1.3D, 5.0F, 2.0F));
-        this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.6D));
-        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(1, new FetchBallGoal(this));
+        this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.3D, 5.0F, 2.0F));
+        this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.6D));
+        this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
     }
 
     // ------------------------------------------------------------------
@@ -89,6 +113,7 @@ public class SlimeGodEntity extends TamableAnimal {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
+        builder.define(DATA_EXPRESSION, 0);
     }
 
     public int getColor() {
@@ -104,18 +129,28 @@ public class SlimeGodEntity extends TamableAnimal {
         this.entityData.set(DATA_COLOR, rgb & 0xFFFFFF);
     }
 
-    /**
-     * Expresion que muestra el slime. De momento siempre neutral;
-     * en la Fase 2 dependera de sus necesidades y su estado de animo.
-     */
+    /** Expresion que muestra el slime (la decide el servidor segun sus necesidades y reacciones). */
     public SlimeExpression getExpression() {
-        return SlimeExpression.NEUTRAL;
+        SlimeExpression[] all = SlimeExpression.values();
+        int index = this.entityData.get(DATA_EXPRESSION);
+        return index >= 0 && index < all.length ? all[index] : SlimeExpression.NEUTRAL;
+    }
+
+    public PetNeeds getNeeds() {
+        return this.needs;
+    }
+
+    /** Reaccion temporal: muestra esa expresion durante unos ticks. */
+    public void react(SlimeExpression expression, int ticks) {
+        this.reaction = expression;
+        this.reactionTicks = ticks;
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("SlimeColor", this.getColor());
+        this.needs.save(tag);
     }
 
     @Override
@@ -124,6 +159,7 @@ public class SlimeGodEntity extends TamableAnimal {
         if (tag.contains("SlimeColor")) {
             this.setColor(tag.getInt("SlimeColor"));
         }
+        this.needs.load(tag);
     }
 
     // ------------------------------------------------------------------
@@ -138,6 +174,35 @@ public class SlimeGodEntity extends TamableAnimal {
         if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && player.isShiftKeyDown() && this.isOwnedBy(player)) {
             if (!this.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
                 SlimeManager.putOnHead(serverPlayer, this);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        // Comida: cualquier comida de Minecraft. El slime se la come y se le quita el hambre.
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food != null && this.isOwnedBy(player)) {
+            if (this.needs.isFull()) {
+                if (!this.level().isClientSide) {
+                    player.displayClientMessage(Component.translatable("message.slimegod.feed.full"), true);
+                }
+                return InteractionResult.sidedSuccess(this.level().isClientSide);
+            }
+            if (!this.level().isClientSide) {
+                ItemStack remainder = stack.getCraftingRemainingItem();
+                this.needs.feed(food.nutrition());
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                    if (!remainder.isEmpty() && !player.addItem(remainder)) {
+                        player.drop(remainder, false);
+                    }
+                }
+                this.react(SlimeExpression.HAPPY, 60);
+                this.refreshExpression();
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            this.getX(), this.getY() + 0.3D, this.getZ(), 6, 0.25D, 0.2D, 0.25D, 0.02D);
+                }
+                this.playSound(SoundEvents.GENERIC_EAT, 0.8F, 1.2F);
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
@@ -207,6 +272,20 @@ public class SlimeGodEntity extends TamableAnimal {
             SlimeManager.verify(this);
         }
 
+        // Servidor: las necesidades pasan con el tiempo y deciden la expresion y la energia.
+        if (!this.level().isClientSide) {
+            this.needs.tick();
+            if (this.reactionTicks > 0) {
+                this.reactionTicks--;
+            }
+            if (this.tickCount % 10 == 0) {
+                this.refreshExpression();
+            }
+            if (this.tickCount % 40 == 0) {
+                this.applyHungerEffects();
+            }
+        }
+
         // Si cayera al vacio, vuelve junto a su dueno.
         if (!this.level().isClientSide && this.getY() < this.level().getMinBuildHeight() - 32) {
             LivingEntity owner = this.getOwner();
@@ -245,6 +324,85 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     protected SoundEvent getDeathSound() {
         return SoundEvents.SLIME_DEATH_SMALL;
+    }
+
+    // ------------------------------------------------------------------
+    // Necesidades: expresion y efectos (valores PROVISIONALES, ajustables)
+    // ------------------------------------------------------------------
+
+    /** Decide la cara: reaccion reciente > con hambre (sin energia) > mucho afecto > normal. */
+    private void refreshExpression() {
+        SlimeExpression expression;
+        if (this.reactionTicks > 0) {
+            expression = this.reaction;
+        } else if (this.needs.isHungry()) {
+            expression = SlimeExpression.SLEEPING;
+        } else if (this.needs.getAffection() >= 90.0F) {
+            expression = SlimeExpression.LOVE;
+        } else if (this.needs.getAffection() >= 60.0F) {
+            expression = SlimeExpression.HAPPY;
+        } else {
+            expression = SlimeExpression.NEUTRAL;
+        }
+        if (this.entityData.get(DATA_EXPRESSION) != expression.ordinal()) {
+            this.entityData.set(DATA_EXPRESSION, expression.ordinal());
+        }
+    }
+
+    /** Con hambre se mueve mas despacio ("menos activo"); sin comida nunca se va ni se muere. */
+    private void applyHungerEffects() {
+        net.minecraft.world.entity.ai.attributes.AttributeInstance speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            double target = this.needs.getHunger() <= 0.0F ? SPEED_STARVING
+                    : this.needs.isHungry() ? SPEED_HUNGRY : SPEED_NORMAL;
+            if (speed.getBaseValue() != target) {
+                speed.setBaseValue(target);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Juego de la pelota
+    // ------------------------------------------------------------------
+
+    public boolean isCarryingBall() {
+        return !this.carriedBall.isEmpty();
+    }
+
+    public void setCarriedBall(ItemStack ball) {
+        this.carriedBall = ball;
+    }
+
+    public UUID getIgnoredBall() {
+        return this.ignoredBall;
+    }
+
+    /** Suelta la pelota que lleva (si lleva alguna) donde esta, y la ignora para no repetir el juego sin parar. */
+    public void dropCarriedBall() {
+        if (this.carriedBall.isEmpty() || this.level().isClientSide) {
+            return;
+        }
+        ItemEntity drop = this.spawnAtLocation(this.carriedBall);
+        this.carriedBall = ItemStack.EMPTY;
+        if (drop != null) {
+            this.ignoredBall = drop.getUUID();
+        }
+    }
+
+    /** Le entrega la pelota a su dueno: la deja a sus pies, se pone contento y sube el afecto. */
+    public void deliverBall() {
+        if (this.carriedBall.isEmpty()) {
+            return;
+        }
+        this.dropCarriedBall();
+        this.needs.play();
+        this.react(SlimeExpression.LOVE, 100);
+        this.refreshExpression();
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.HEART,
+                    this.getX(), this.getY() + 0.5D, this.getZ(), 5, 0.25D, 0.2D, 0.25D, 0.02D);
+        }
+        this.playSound(SoundEvents.SLIME_JUMP_SMALL, 0.8F, 1.3F);
     }
 
     // ------------------------------------------------------------------
