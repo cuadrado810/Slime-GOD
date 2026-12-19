@@ -5,7 +5,7 @@ package com.slimegod.client.model;
  *
  * Un cubito por linea: "x y z quieto fase rotX rotY rotZ"
  * (x, y, z = centro en coordenadas de Blockbench, y hacia arriba; quieto: 1 = no tiembla ni gira).
- * El cubito numero i usa el bloque de color i + 2 del atlas (el 0 son los ojos y el 1 las mejillas rosas).
+ * El cubito numero i usa el bloque de color i + 3 del atlas (0 = ojos, 1 = mejillas rosas, 2 = nucleo).
  */
 final class SwarmData {
     private SwarmData() {}

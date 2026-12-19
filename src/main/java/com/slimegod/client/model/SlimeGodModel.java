@@ -6,6 +6,7 @@ import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
+import com.slimegod.pet.regeneration.Regeneration;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -50,8 +51,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final int ATLAS_COLS = 16;
     private static final int BLOCK_W = 8;
     private static final int BLOCK_H = 4;
-    /** Bloques 0 (ojos) y 1 (mejillas rosas) son fijos; los cubitos empiezan en el 2. */
-    private static final int FIRST_VOXEL_BLOCK = 2;
+    /** Bloques fijos: 0 = ojos, 1 = mejillas rosas, 2 = nucleo; los cubitos empiezan en el 3. */
+    private static final int FIRST_VOXEL_BLOCK = 3;
 
     // ---- Caras. Posiciones (x, y) del CENTRO de cada pixel, en pixeles; y hacia arriba desde el suelo ----
     private static final int DARK_PIXELS = 6;
@@ -83,6 +84,24 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final float[] RY = new float[COUNT];
     private static final float[] RZ = new float[COUNT];
 
+    /** Donde se dispersa cada cubito cuando derrotan al slime (relativo al centro del cuerpo) y como gira. */
+    private static final float[] SCX = new float[COUNT];
+    private static final float[] SCY = new float[COUNT];
+    private static final float[] SCZ = new float[COUNT];
+    private static final float[] SPIN = new float[COUNT];
+
+    static {
+        java.util.Random scatter = new java.util.Random(77L);
+        for (int i = 0; i < COUNT; i++) {
+            float angle = scatter.nextFloat() * (float) (Math.PI * 2.0D);
+            float radius = 5.0F + scatter.nextFloat() * 9.0F;
+            SCX[i] = Mth.cos(angle) * radius;
+            SCZ[i] = Mth.sin(angle) * radius;
+            SCY[i] = 1.0F + scatter.nextFloat() * 11.0F;
+            SPIN[i] = (scatter.nextFloat() - 0.5F) * 0.12F;
+        }
+    }
+
     static {
         for (int i = 0; i < COUNT; i++) {
             String[] t = SwarmData.VOXELS[i].split(" ");
@@ -100,6 +119,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private final ModelPart body;
     private final ModelPart[] voxels = new ModelPart[COUNT];
     private final ModelPart eyeLeft;
+    /** El nucleo del slime: desaparece al ser derrotado y reaparece al terminar la recuperacion. */
+    private final ModelPart core;
     private final ModelPart eyeRight;
     /** Pixeles de 1 x 1 para dibujar las caras: oscuros (ojos/cejas) y rosas (mejillas). */
     private final ModelPart[] darkPixels = new ModelPart[DARK_PIXELS];
@@ -118,6 +139,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         }
         this.eyeLeft = this.body.getChild("eye_left");
         this.eyeRight = this.body.getChild("eye_right");
+        this.core = this.body.getChild("core");
         for (int i = 0; i < DARK_PIXELS; i++) {
             this.darkPixels[i] = this.body.getChild("px_d" + i);
         }
@@ -151,6 +173,11 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -1.0F, 0.0F, 1.0F, 2.0F, 0.0F),
                 PartPose.offset(1.5F, -3.0F, EYE_Z));
 
+        // Nucleo: cubo de 2 x 2 x 2 en el centro del cuerpo (bloque 2 del atlas).
+        body.addOrReplaceChild("core",
+                CubeListBuilder.create().texOffs(2 * BLOCK_W, 0).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F),
+                PartPose.offset(0.0F, -3.5F, 0.0F));
+
         // Pixeles sueltos para las otras expresiones (planos de 1 x 1): oscuros = bloque 0, rosas = bloque 1.
         for (int i = 0; i < DARK_PIXELS; i++) {
             body.addOrReplaceChild("px_d" + i,
@@ -170,7 +197,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
-                limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+                entity.getDefeatElapsed(ageInTicks), limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
     }
 
     /**
@@ -180,7 +207,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
      * @param blinkSeed numero que desfasa el parpadeo para que no todos parpadeen a la vez
      */
     public void animate(int color, boolean still, int tickCount, int blinkSeed, SlimeExpression expression,
-                        float limbSwing, float limbSwingAmount, float ageInTicks,
+                        float defeatElapsed, float limbSwing, float limbSwingAmount, float ageInTicks,
                         float netHeadYaw, float headPitch) {
         // Sin teñir: atlas en color sin tinte. Teñido: atlas gris x color del tinte (algo aclarado,
         // para que abajo quede claro y arriba oscuro, con el mismo color).
@@ -227,6 +254,32 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 y += Mth.sin(limbSwing * 0.7F - Z[i] * 0.9F) * 0.10F * move;
             }
 
+            // Derrota: los cubitos salen despedidos, flotan dispersos y al final vuelven al nucleo en remolino.
+            if (defeatElapsed >= 0.0F) {
+                float f = scatterFactor(defeatElapsed);
+                if (f > 0.0F) {
+                    float wd = ageInTicks * 0.04F + PHASE[i];
+                    float sx = SCX[i] + Mth.sin(wd) * 0.7F;
+                    float sy = Math.max(0.5F, SCY[i] + Mth.sin(wd * 1.3F + 1.0F) * 0.6F);
+                    float sz = SCZ[i] + Mth.cos(wd * 0.9F) * 0.7F;
+                    x += (sx - x) * f;
+                    y += (sy - y) * f;
+                    z += (sz - z) * f;
+                    if (defeatElapsed >= Regeneration.COOLDOWN_TICKS) {
+                        float swirl = f * 2.2F;
+                        float cos = Mth.cos(swirl);
+                        float sin = Mth.sin(swirl);
+                        float rx = x * cos - z * sin;
+                        z = x * sin + z * cos;
+                        x = rx;
+                    }
+                    float spin = SPIN[i] * defeatElapsed * f;
+                    part.xRot = RX[i] + spin;
+                    part.yRot = RY[i] + spin * 1.3F;
+                    part.zRot = RZ[i] + spin * 0.7F;
+                }
+            }
+
             part.x = x;
             part.y = -y;
             part.z = z;
@@ -237,7 +290,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         float lookY = Mth.clamp(headPitch / 40.0F, -1.0F, 1.0F) * 0.3F;
 
         // Normal y cariño: los dos ojos altos de 1 x 2 (con parpadeo). Las demas expresiones usan pixeles sueltos.
-        boolean tallEyes = expression == SlimeExpression.NEUTRAL || expression == SlimeExpression.LOVE;
+        boolean faceHidden = defeatElapsed >= 0.0F
+                && defeatElapsed < Regeneration.COOLDOWN_TICKS + Regeneration.REGROUP_TICKS * 0.75F;
+        boolean tallEyes = !faceHidden && (expression == SlimeExpression.NEUTRAL || expression == SlimeExpression.LOVE);
         this.eyeLeft.visible = tallEyes;
         this.eyeRight.visible = tallEyes;
         if (tallEyes) {
@@ -259,8 +314,50 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
             default -> NO_PIXELS;
         };
         float[][] pink = expression == SlimeExpression.LOVE ? BLUSH_PIXELS : NO_PIXELS;
+        if (faceHidden) {
+            dark = NO_PIXELS;
+            pink = NO_PIXELS;
+        }
+        this.updateCore(defeatElapsed, ageInTicks);
         placePixels(this.darkPixels, dark, lookX, lookY);
         placePixels(this.pinkPixels, pink, lookX, lookY);
+    }
+
+    /** El nucleo se apaga al ser derrotado y reaparece (brillando y girando) al terminar la recuperacion. */
+    private void updateCore(float t, float ageInTicks) {
+        float scale = 0.0F;
+        if (t >= 0.0F) {
+            if (t < 8.0F) {
+                scale = 1.0F - t / 8.0F;
+            } else if (t >= Regeneration.COOLDOWN_TICKS) {
+                scale = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / 8.0F);
+                if (t > Regeneration.TOTAL_TICKS - 6.0F) {
+                    scale = Math.max(0.0F, (Regeneration.TOTAL_TICKS - t) / 6.0F);
+                }
+            }
+        }
+        this.core.visible = scale > 0.02F;
+        this.core.xScale = scale;
+        this.core.yScale = scale;
+        this.core.zScale = scale;
+        this.core.yRot = ageInTicks * 0.2F;
+        this.core.xRot = ageInTicks * 0.13F;
+    }
+
+    /** 0 = cuerpo formado, 1 = cubitos totalmente dispersos. */
+    private static float scatterFactor(float t) {
+        if (t < Regeneration.BURST_TICKS) {
+            float u = 1.0F - t / Regeneration.BURST_TICKS;
+            return 1.0F - u * u * u;
+        }
+        if (t < Regeneration.COOLDOWN_TICKS) {
+            return 1.0F;
+        }
+        if (t < Regeneration.TOTAL_TICKS) {
+            float u = (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS;
+            return 1.0F - u * u * (3.0F - 2.0F * u);
+        }
+        return 0.0F;
     }
 
     private static void placePixels(ModelPart[] parts, float[][] pattern, float lookX, float lookY) {

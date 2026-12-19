@@ -4,6 +4,7 @@ import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.network.HatSyncPayload;
+import com.slimegod.pet.regeneration.Regeneration;
 import com.slimegod.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -88,6 +89,18 @@ public final class SlimeManager {
         if (!level.hasChunkAt(player.blockPosition())) {
             player.displayClientMessage(Component.translatable("message.slimegod.summon.wait"), true);
             return;
+        }
+
+        // Si esta derrotado y recuperandose, el orbe no sirve: hay que esperar (decision del usuario).
+        if (record != null && record.mode != SlimeGodSavedData.Mode.HAT) {
+            SlimeGodEntity loaded = record.mode == SlimeGodSavedData.Mode.WORLD ? findEntity(server, record.activeId) : null;
+            CompoundTag state = loaded != null ? snapshotOf(loaded) : record.snapshot;
+            long remaining = Regeneration.remainingTicks(state, level.getGameTime());
+            if (remaining > 0L) {
+                player.displayClientMessage(Component.translatable("message.slimegod.summon.recovering",
+                        (remaining + 19L) / 20L), true);
+                return;
+            }
         }
 
         if (record != null && record.mode == SlimeGodSavedData.Mode.WORLD) {
@@ -279,6 +292,16 @@ public final class SlimeManager {
     }
 
     // ------------------------------------------------------------------ utilidades
+
+    /** Guarda ya una copia del estado del slime (por ejemplo, justo al ser derrotado). */
+    public static void saveSnapshot(SlimeGodEntity slime) {
+        UUID owner = slime.getOwnerUUID();
+        MinecraftServer server = slime.getServer();
+        CompoundTag snapshot = snapshotOf(slime);
+        if (owner != null && server != null && snapshot != null) {
+            SlimeGodSavedData.of(server).updateSnapshot(owner, snapshot);
+        }
+    }
 
     /**
      * Crea el slime junto al jugador (desde una copia guardada o nuevo) y lo marca como el activo.

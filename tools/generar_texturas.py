@@ -42,7 +42,8 @@ BODY = [
 EYES = [(20, 11), (20, 13)]          # uv de los ojos (cada ojo: 1 x 2 pixeles)
 EYE_COLOR = (14, 22, 62, 255)
 PINK_COLOR = (255, 105, 160, 255)   # mejillas (expresion de cariño)
-FIRST_VOXEL_BLOCK = 2               # bloque 0 = ojos, bloque 1 = rosa, el resto = cubitos
+CORE_COLOR = (225, 255, 255, 255)   # nucleo del slime
+FIRST_VOXEL_BLOCK = 3               # bloque 0 = ojos, 1 = rosa, 2 = nucleo, el resto = cubitos
 HEIGHT = 7.0
 
 LIGHT = (-0.45, 0.75, -0.5)           # arriba, a la izquierda y delante
@@ -198,6 +199,7 @@ def build_swarm():
                     img[bx + dx, by + dy] = col
     block(0, [EYE_COLOR, EYE_COLOR, None])                     # ojos: oscuros; sin brillo
     block(1, [PINK_COLOR, PINK_COLOR, None])                   # mejillas rosas; sin brillo
+    block(2, [CORE_COLOR, (255, 255, 255, 255), None])         # nucleo
     for i, v in enumerate(voxels):
         gv = v["gray"]
         block(i + FIRST_VOXEL_BLOCK, [(*v["rgb"], 255), (gv, gv, gv, 255), (255, 255, 255, v["glow"]) if v["glow"] > 10 else None])
@@ -212,7 +214,7 @@ def write_swarm_java(voxels):
            "/**\n * GENERADO por tools/generar_texturas.py. No editar a mano.\n *\n"
            " * Un cubito por linea: \"x y z quieto fase rotX rotY rotZ\"\n"
            " * (x, y, z = centro en coordenadas de Blockbench, y hacia arriba; quieto: 1 = no tiembla ni gira).\n"
-           " * El cubito numero i usa el bloque de color i + 2 del atlas (el 0 son los ojos y el 1 las mejillas rosas).\n */\n"
+           " * El cubito numero i usa el bloque de color i + 3 del atlas (0 = ojos, 1 = mejillas rosas, 2 = nucleo).\n */\n"
            "final class SwarmData {\n    private SwarmData() {}\n\n"
            "    static final String[] VOXELS = {\n" + ",\n".join(lines) + "\n    };\n}\n")
     open("src/main/java/com/slimegod/client/model/SwarmData.java", "w", encoding="utf-8").write(src)

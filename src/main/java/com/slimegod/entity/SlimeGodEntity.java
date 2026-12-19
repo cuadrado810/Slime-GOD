@@ -5,6 +5,7 @@ import com.slimegod.entity.appearance.SlimeExpression;
 import com.slimegod.manager.SlimeManager;
 import com.slimegod.pet.needs.PetNeeds;
 import com.slimegod.pet.play.FetchBallGoal;
+import com.slimegod.pet.regeneration.Regeneration;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -44,6 +45,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
+import net.minecraft.world.phys.AABB;
+
 import java.util.UUID;
 
 /**
@@ -61,6 +64,10 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Expresion que muestra el slime (ordinal de SlimeExpression); la decide el servidor. */
     private static final EntityDataAccessor<Integer> DATA_EXPRESSION =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+
+    /** Hora de juego en que lo derrotaron (-1 = no esta derrotado). Lo usa tambien el cliente para animar. */
+    private static final EntityDataAccessor<Long> DATA_DEFEAT_START =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
 
     /** Velocidades segun el hambre (PROVISIONAL: "con hambre es menos activo"). */
     private static final double SPEED_NORMAL = 0.30D;
@@ -114,6 +121,7 @@ public class SlimeGodEntity extends TamableAnimal {
         super.defineSynchedData(builder);
         builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
         builder.define(DATA_EXPRESSION, 0);
+        builder.define(DATA_DEFEAT_START, -1L);
     }
 
     public int getColor() {
@@ -151,6 +159,7 @@ public class SlimeGodEntity extends TamableAnimal {
         super.addAdditionalSaveData(tag);
         tag.putInt("SlimeColor", this.getColor());
         this.needs.save(tag);
+        tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
 
     @Override
@@ -160,6 +169,9 @@ public class SlimeGodEntity extends TamableAnimal {
             this.setColor(tag.getInt("SlimeColor"));
         }
         this.needs.load(tag);
+        if (tag.contains("DefeatStart")) {
+            this.entityData.set(DATA_DEFEAT_START, tag.getLong("DefeatStart"));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -169,6 +181,10 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+
+        if (this.isDefeated()) {
+            return InteractionResult.PASS;
+        }
 
         // Shift + clic derecho con la mano vacia: el slime se pone como un gorro en la cabeza de su dueno.
         if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && player.isShiftKeyDown() && this.isOwnedBy(player)) {
@@ -257,9 +273,13 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
         if (source.is(DamageTypes.GENERIC_KILL)) {
-            return super.isInvulnerableTo(source);
+            return super.isInvulnerableTo(source);   // /kill lo elimina de verdad (util para pruebas)
         }
-        return true; // PROVISIONAL (Fase 3 la quitara)
+        // Es inmune al ahogamiento (decision del usuario) y, mientras se recupera, a todo.
+        if (source.is(DamageTypes.DROWN) || this.isDefeated()) {
+            return true;
+        }
+        return super.isInvulnerableTo(source);
     }
 
     @Override
@@ -274,7 +294,10 @@ public class SlimeGodEntity extends TamableAnimal {
 
         // Servidor: las necesidades pasan con el tiempo y deciden la expresion y la energia.
         if (!this.level().isClientSide) {
-            this.needs.tick();
+            this.updateDefeatState();
+            if (!this.isDefeated()) {
+                this.needs.tick();
+            }
             if (this.reactionTicks > 0) {
                 this.reactionTicks--;
             }
@@ -359,6 +382,83 @@ public class SlimeGodEntity extends TamableAnimal {
                 speed.setBaseValue(target);
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Derrota y regeneracion (Fase 3)
+    // ------------------------------------------------------------------
+
+    /** true desde que lo derrotan hasta que termina de reagruparse. */
+    public boolean isDefeated() {
+        long start = this.entityData.get(DATA_DEFEAT_START);
+        return start >= 0L && this.level().getGameTime() - start < Regeneration.TOTAL_TICKS;
+    }
+
+    /** Ticks transcurridos desde la derrota (con decimales para animar suave), o -1 si no esta derrotado. */
+    public float getDefeatElapsed(float ageInTicks) {
+        long start = this.entityData.get(DATA_DEFEAT_START);
+        if (start < 0L) {
+            return -1.0F;
+        }
+        float elapsed = (this.level().getGameTime() - start) + (ageInTicks - this.tickCount);
+        return elapsed >= Regeneration.TOTAL_TICKS ? -1.0F : Math.max(0.0F, elapsed);
+    }
+
+    /** Al llegar a 0 de vida no muere: se dispersa y se recupera. Solo /kill lo mata de verdad. */
+    @Override
+    public void die(DamageSource source) {
+        if (this.level().isClientSide || source.is(DamageTypes.GENERIC_KILL)) {
+            super.die(source);
+            return;
+        }
+        this.startDefeat();
+    }
+
+    private void startDefeat() {
+        this.dropCarriedBall();
+        this.setHealth(this.getMaxHealth());
+        this.getNavigation().stop();
+        this.entityData.set(DATA_DEFEAT_START, this.level().getGameTime());
+        this.setNoAi(true);
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.ITEM_SLIME,
+                    this.getX(), this.getY() + 0.3D, this.getZ(), 30, 0.3D, 0.2D, 0.3D, 0.1D);
+        }
+        if (this.getOwner() instanceof Player owner) {
+            owner.displayClientMessage(Component.translatable("message.slimegod.defeated"), true);
+        }
+        SlimeManager.saveSnapshot(this);
+    }
+
+    /** Mantiene coherente el estado: sin IA mientras se recupera y al terminar vuelve a ser normal. */
+    private void updateDefeatState() {
+        long start = this.entityData.get(DATA_DEFEAT_START);
+        boolean defeated = this.isDefeated();
+        if (start >= 0L && !defeated) {
+            this.entityData.set(DATA_DEFEAT_START, -1L);   // recuperado
+            this.playSound(SoundEvents.SLIME_SQUISH, 0.8F, 1.3F);
+        }
+        if (defeated != this.isNoAi()) {
+            this.setNoAi(defeated);
+        }
+    }
+
+    // Mientras se recupera no se le puede golpear ni tocar, y la nube de cubitos necesita mas margen de dibujo.
+    @Override
+    public boolean isPickable() {
+        return !this.isDefeated() && super.isPickable();
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !this.isDefeated() && super.isPushable();
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        AABB box = super.getBoundingBoxForCulling();
+        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(1.2D) : box;
     }
 
     // ------------------------------------------------------------------
