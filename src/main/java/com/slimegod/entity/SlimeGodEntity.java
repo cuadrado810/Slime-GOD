@@ -182,8 +182,15 @@ public class SlimeGodEntity extends TamableAnimal {
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
 
+        // Mientras se recupera: clic derecho sobre el nucleo = cuanto falta para que reaparezca.
         if (this.isDefeated()) {
-            return InteractionResult.PASS;
+            if (!this.level().isClientSide) {
+                long remaining = Regeneration.TOTAL_TICKS
+                        - (this.level().getGameTime() - this.entityData.get(DATA_DEFEAT_START));
+                player.displayClientMessage(Component.translatable("message.slimegod.core.remaining",
+                        Math.max(1L, (remaining + 19L) / 20L)), true);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
 
         // Shift + clic derecho con la mano vacia: el slime se pone como un gorro en la cabeza de su dueno.
@@ -444,12 +451,8 @@ public class SlimeGodEntity extends TamableAnimal {
         }
     }
 
-    // Mientras se recupera no se le puede golpear ni tocar, y la nube de cubitos necesita mas margen de dibujo.
-    @Override
-    public boolean isPickable() {
-        return !this.isDefeated() && super.isPickable();
-    }
-
+    // Mientras se recupera no se le puede empujar (el nucleo si se puede clicar), y la nube de cubitos
+    // necesita mas margen de dibujo.
     @Override
     public boolean isPushable() {
         return !this.isDefeated() && super.isPushable();
@@ -458,7 +461,7 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     public AABB getBoundingBoxForCulling() {
         AABB box = super.getBoundingBoxForCulling();
-        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(1.2D) : box;
+        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(1.6D) : box;
     }
 
     // ------------------------------------------------------------------

@@ -84,21 +84,29 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final float[] RY = new float[COUNT];
     private static final float[] RZ = new float[COUNT];
 
-    /** Donde se dispersa cada cubito cuando derrotan al slime (relativo al centro del cuerpo) y como gira. */
+    /** Datos de la explosion de cada cubito: donde cae (en el suelo), cuanto tarda, altura del salto y como gira. */
     private static final float[] SCX = new float[COUNT];
-    private static final float[] SCY = new float[COUNT];
     private static final float[] SCZ = new float[COUNT];
+    private static final float[] FLIGHT = new float[COUNT];
+    private static final float[] PEAK = new float[COUNT];
+    private static final float[] TUMX = new float[COUNT];
+    private static final float[] TUMZ = new float[COUNT];
     private static final float[] SPIN = new float[COUNT];
+    /** Altura del centro de un cubito apoyado en el suelo. */
+    private static final float REST_Y = 0.5F;
 
     static {
         java.util.Random scatter = new java.util.Random(77L);
         for (int i = 0; i < COUNT; i++) {
             float angle = scatter.nextFloat() * (float) (Math.PI * 2.0D);
-            float radius = 5.0F + scatter.nextFloat() * 9.0F;
+            float radius = 6.0F + scatter.nextFloat() * 16.0F;
             SCX[i] = Mth.cos(angle) * radius;
             SCZ[i] = Mth.sin(angle) * radius;
-            SCY[i] = 1.0F + scatter.nextFloat() * 11.0F;
-            SPIN[i] = (scatter.nextFloat() - 0.5F) * 0.12F;
+            FLIGHT[i] = 22.0F + scatter.nextFloat() * (Regeneration.BURST_TICKS - 22.0F);
+            PEAK[i] = 3.0F + scatter.nextFloat() * 7.0F;
+            TUMX[i] = (scatter.nextFloat() - 0.5F) * 12.0F;
+            TUMZ[i] = (scatter.nextFloat() - 0.5F) * 12.0F;
+            SPIN[i] = (scatter.nextFloat() - 0.5F) * 0.3F;
         }
     }
 
@@ -254,29 +262,39 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 y += Mth.sin(limbSwing * 0.7F - Z[i] * 0.9F) * 0.10F * move;
             }
 
-            // Derrota: los cubitos salen despedidos, flotan dispersos y al final vuelven al nucleo en remolino.
+            // Derrota: el slime explota desde dentro. Los cubitos salen despedidos, caen al suelo y se quedan alli;
+            // al terminar la recuperacion vuelven al nucleo en remolino.
             if (defeatElapsed >= 0.0F) {
-                float f = scatterFactor(defeatElapsed);
-                if (f > 0.0F) {
-                    float wd = ageInTicks * 0.04F + PHASE[i];
-                    float sx = SCX[i] + Mth.sin(wd) * 0.7F;
-                    float sy = Math.max(0.5F, SCY[i] + Mth.sin(wd * 1.3F + 1.0F) * 0.6F);
-                    float sz = SCZ[i] + Mth.cos(wd * 0.9F) * 0.7F;
-                    x += (sx - x) * f;
-                    y += (sy - y) * f;
-                    z += (sz - z) * f;
-                    if (defeatElapsed >= Regeneration.COOLDOWN_TICKS) {
-                        float swirl = f * 2.2F;
-                        float cos = Mth.cos(swirl);
-                        float sin = Mth.sin(swirl);
-                        float rx = x * cos - z * sin;
-                        z = x * sin + z * cos;
-                        x = rx;
-                    }
-                    float spin = SPIN[i] * defeatElapsed * f;
-                    part.xRot = RX[i] + spin;
-                    part.yRot = RY[i] + spin * 1.3F;
-                    part.zRot = RZ[i] + spin * 0.7F;
+                float t = defeatElapsed;
+                float hx = x;
+                float hy = y;
+                float hz = z;
+                if (t < Regeneration.COOLDOWN_TICKS) {
+                    float u = Math.min(1.0F, t / FLIGHT[i]);
+                    float ease = 1.0F - (1.0F - u) * (1.0F - u);
+                    x = hx + (SCX[i] - hx) * ease;
+                    z = hz + (SCZ[i] - hz) * ease;
+                    y = hy + (REST_Y - hy) * u + 4.0F * PEAK[i] * u * (1.0F - u);
+                    float tumble = 1.0F - u;
+                    part.xRot = TUMX[i] * tumble;
+                    part.zRot = TUMZ[i] * tumble;
+                    part.yRot = RY[i] + SPIN[i] * t * tumble;
+                } else {
+                    float u = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS);
+                    float smooth = u * u * (3.0F - 2.0F * u);
+                    x = SCX[i] + (hx - SCX[i]) * smooth;
+                    z = SCZ[i] + (hz - SCZ[i]) * smooth;
+                    y = REST_Y + (hy - REST_Y) * smooth + 2.0F * PEAK[i] * smooth * (1.0F - smooth);
+                    float swirl = (1.0F - smooth) * 2.2F;
+                    float cos = Mth.cos(swirl);
+                    float sin = Mth.sin(swirl);
+                    float rx = x * cos - z * sin;
+                    z = x * sin + z * cos;
+                    x = rx;
+                    float flare = Mth.sin(u * (float) Math.PI);
+                    part.xRot = RX[i] * smooth + TUMX[i] * 0.25F * flare;
+                    part.zRot = RZ[i] * smooth + TUMZ[i] * 0.25F * flare;
+                    part.yRot = RY[i] + SPIN[i] * 30.0F * flare;
                 }
             }
 
@@ -291,7 +309,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
         // Normal y cariño: los dos ojos altos de 1 x 2 (con parpadeo). Las demas expresiones usan pixeles sueltos.
         boolean faceHidden = defeatElapsed >= 0.0F
-                && defeatElapsed < Regeneration.COOLDOWN_TICKS + Regeneration.REGROUP_TICKS * 0.75F;
+                && defeatElapsed < Regeneration.COOLDOWN_TICKS + Regeneration.REGROUP_TICKS * 0.8F;
         boolean tallEyes = !faceHidden && (expression == SlimeExpression.NEUTRAL || expression == SlimeExpression.LOVE);
         this.eyeLeft.visible = tallEyes;
         this.eyeRight.visible = tallEyes;
@@ -323,41 +341,37 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         placePixels(this.pinkPixels, pink, lookX, lookY);
     }
 
-    /** El nucleo se apaga al ser derrotado y reaparece (brillando y girando) al terminar la recuperacion. */
+    /**
+     * El nucleo (morado, 2 x 2 x 2) aparece en el centro al explotar el slime, se queda flotando y
+     * moviendose un poco en su sitio durante toda la recuperacion, y se funde al terminar de reagruparse.
+     */
     private void updateCore(float t, float ageInTicks) {
-        float scale = 0.0F;
-        if (t >= 0.0F) {
-            if (t < 8.0F) {
-                scale = 1.0F - t / 8.0F;
-            } else if (t >= Regeneration.COOLDOWN_TICKS) {
-                scale = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / 8.0F);
-                if (t > Regeneration.TOTAL_TICKS - 6.0F) {
-                    scale = Math.max(0.0F, (Regeneration.TOTAL_TICKS - t) / 6.0F);
-                }
+        if (t < 0.0F) {
+            this.core.visible = false;
+            return;
+        }
+        float rise = Mth.clamp(t / 30.0F, 0.0F, 1.0F);
+        rise = rise * rise * (3.0F - 2.0F * rise);
+        float y = 3.5F + rise + Mth.sin(ageInTicks * 0.1F) * 0.5F * rise;
+        float scale = 1.0F;
+        if (t >= Regeneration.COOLDOWN_TICKS) {
+            float u = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS);
+            float smooth = u * u * (3.0F - 2.0F * u);
+            y = y + (3.5F - y) * smooth;
+            if (t > Regeneration.TOTAL_TICKS - 8.0F) {
+                scale = Math.max(0.0F, (Regeneration.TOTAL_TICKS - t) / 8.0F);
             }
         }
         this.core.visible = scale > 0.02F;
+        this.core.x = Mth.sin(ageInTicks * 0.07F) * 0.4F * rise;
+        this.core.y = -y;
+        this.core.z = Mth.cos(ageInTicks * 0.06F) * 0.4F * rise;
         this.core.xScale = scale;
         this.core.yScale = scale;
         this.core.zScale = scale;
-        this.core.yRot = ageInTicks * 0.2F;
-        this.core.xRot = ageInTicks * 0.13F;
-    }
-
-    /** 0 = cuerpo formado, 1 = cubitos totalmente dispersos. */
-    private static float scatterFactor(float t) {
-        if (t < Regeneration.BURST_TICKS) {
-            float u = 1.0F - t / Regeneration.BURST_TICKS;
-            return 1.0F - u * u * u;
-        }
-        if (t < Regeneration.COOLDOWN_TICKS) {
-            return 1.0F;
-        }
-        if (t < Regeneration.TOTAL_TICKS) {
-            float u = (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS;
-            return 1.0F - u * u * (3.0F - 2.0F * u);
-        }
-        return 0.0F;
+        this.core.yRot = ageInTicks * 0.05F + 0.8F;
+        this.core.xRot = 0.6F + Mth.sin(ageInTicks * 0.08F) * 0.2F;
+        this.core.zRot = 0.4F;
     }
 
     private static void placePixels(ModelPart[] parts, float[][] pattern, float lookX, float lookY) {

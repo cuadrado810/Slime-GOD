@@ -42,7 +42,7 @@ BODY = [
 EYES = [(20, 11), (20, 13)]          # uv de los ojos (cada ojo: 1 x 2 pixeles)
 EYE_COLOR = (14, 22, 62, 255)
 PINK_COLOR = (255, 105, 160, 255)   # mejillas (expresion de cariño)
-CORE_COLOR = (225, 255, 255, 255)   # nucleo del slime
+CORE_COLOR = (150, 60, 210, 255)    # nucleo del slime: morado (tambien en la capa de brillos, para que no se tina)
 FIRST_VOXEL_BLOCK = 3               # bloque 0 = ojos, 1 = rosa, 2 = nucleo, el resto = cubitos
 HEIGHT = 7.0
 
@@ -199,7 +199,7 @@ def build_swarm():
                     img[bx + dx, by + dy] = col
     block(0, [EYE_COLOR, EYE_COLOR, None])                     # ojos: oscuros; sin brillo
     block(1, [PINK_COLOR, PINK_COLOR, None])                   # mejillas rosas; sin brillo
-    block(2, [CORE_COLOR, (255, 255, 255, 255), None])         # nucleo
+    block(2, [CORE_COLOR, CORE_COLOR, CORE_COLOR])             # nucleo
     for i, v in enumerate(voxels):
         gv = v["gray"]
         block(i + FIRST_VOXEL_BLOCK, [(*v["rgb"], 255), (gv, gv, gv, 255), (255, 255, 255, v["glow"]) if v["glow"] > 10 else None])

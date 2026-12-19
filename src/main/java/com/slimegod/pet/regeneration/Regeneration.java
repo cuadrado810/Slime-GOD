@@ -6,21 +6,23 @@ import net.minecraft.nbt.CompoundTag;
  * Tiempos de la derrota y regeneracion del slime (en ticks; 20 ticks = 1 segundo).
  *
  * Linea de tiempo desde que lo derrotan (t = 0):
- *   0 .. BURST_TICKS                      los cubitos salen despedidos y se dispersan; el nucleo desaparece.
- *   BURST_TICKS .. COOLDOWN_TICKS         inactivo: los cubitos flotan dispersos (recuperacion de 2 minutos).
- *   COOLDOWN_TICKS .. TOTAL_TICKS         el nucleo reaparece y los cubitos vuelven a el hasta reformar el slime.
+ *   0 .. BURST_TICKS                      el slime "explota desde dentro": los cubitos salen despedidos, caen al suelo
+ *                                         y alli se quedan; en el centro queda flotando el NUCLEO (morado).
+ *   BURST_TICKS .. COOLDOWN_TICKS         inactivo: cubitos en el suelo, nucleo flotando (recuperacion de 2 minutos).
+ *                                         Clic derecho sobre el slime = cuanto falta.
+ *   COOLDOWN_TICKS .. TOTAL_TICKS         los cubitos vuelven al nucleo hasta reformar el slime; el nucleo se funde.
  *   TOTAL_TICKS en adelante               el slime vuelve a estar activo.
  *
  * El instante de la derrota se guarda como hora de juego absoluta, asi la cuenta sigue aunque el slime
  * se descargue o se recree junto al jugador.
  */
 public final class Regeneration {
-    /** Duracion de la dispersion inicial (decision del usuario: recuperacion = 2 minutos en total). */
-    public static final int BURST_TICKS = 18;
-    /** Tiempo hasta que el nucleo reaparece: 2 minutos (decision del usuario). */
+    /** Tiempo maximo que tarda un cubito en caer al suelo tras la explosion. */
+    public static final int BURST_TICKS = 55;
+    /** Tiempo hasta que empieza el reagrupamiento: 2 minutos (decision del usuario). */
     public static final int COOLDOWN_TICKS = 2 * 60 * 20;
     /** Duracion del reagrupamiento (PROVISIONAL). */
-    public static final int REGROUP_TICKS = 40;
+    public static final int REGROUP_TICKS = 50;
     public static final int TOTAL_TICKS = COOLDOWN_TICKS + REGROUP_TICKS;
 
     private Regeneration() {}

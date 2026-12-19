@@ -14,5 +14,6 @@
   "entity.slimegod.play_ball": "Pelota del slime",
   "message.slimegod.feed.full": "Tu slime no tiene hambre.",
   "message.slimegod.defeated": "Tu slime ha sido derrotado. Se recuperará en unos 2 minutos.",
-  "message.slimegod.summon.recovering": "Tu slime se está recuperando. Volverá en %s segundos."
+  "message.slimegod.summon.recovering": "Tu slime se está recuperando. Volverá en %s segundos.",
+  "message.slimegod.core.remaining": "Tu slime reaparecerá en %s segundos."
 }

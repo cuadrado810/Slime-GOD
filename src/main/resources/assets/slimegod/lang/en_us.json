@@ -14,5 +14,6 @@
   "entity.slimegod.play_ball": "Slime's Ball",
   "message.slimegod.feed.full": "Your slime is not hungry.",
   "message.slimegod.defeated": "Your slime was defeated. It will recover in about 2 minutes.",
-  "message.slimegod.summon.recovering": "Your slime is recovering. Back in %s seconds."
+  "message.slimegod.summon.recovering": "Your slime is recovering. Back in %s seconds.",
+  "message.slimegod.core.remaining": "Your slime will be back in %s seconds."
 }
