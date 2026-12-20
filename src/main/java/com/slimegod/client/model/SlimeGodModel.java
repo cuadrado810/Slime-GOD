@@ -211,7 +211,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.groundOffsets = null;
         if (defeat >= 0.0F) {
             float[] cache = entity.getGroundCache(COUNT);
-            if (defeat >= 3.0F && !entity.isGroundCacheReady()) {
+            if (defeat >= 1.0F && !entity.isGroundCacheReady()) {
                 for (int i = 0; i < COUNT; i++) {
                     cache[i] = entity.groundOffsetPx(SCX[i], SCZ[i]);
                 }
@@ -314,7 +314,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     x = SCX[i] + (hx - SCX[i]) * smooth;
                     z = SCZ[i] + (hz - SCZ[i]) * smooth;
                     y = restY + (hy - restY) * smooth + 6.0F * smooth * (1.0F - smooth);
-                    float swirl = (1.0F - smooth) * 1.6F;
+                    float swirl = Mth.sin(u * (float) Math.PI) * 1.4F;   // 0 al principio y al final: sin saltos
                     float cos = Mth.cos(swirl);
                     float sin = Mth.sin(swirl);
                     float rx = x * cos - z * sin;

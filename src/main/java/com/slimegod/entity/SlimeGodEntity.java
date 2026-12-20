@@ -83,6 +83,9 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Solo cliente: altura del suelo bajo cada cubito caido (en pixeles respecto a los pies del slime). */
     private float[] groundCache;
     private boolean groundCacheReady;
+    /** Orientacion fija mientras esta derrotado (para que no gire y los cubitos caigan donde se calculo). */
+    private float frozenYaw;
+    private boolean yawFrozen;
     private Vec3 groundCacheOrigin = Vec3.ZERO;
     /** La pelota que lleva en este momento, si esta jugando. */
     private ItemStack carriedBall = ItemStack.EMPTY;
@@ -308,6 +311,25 @@ public class SlimeGodEntity extends TamableAnimal {
             SlimeManager.verify(this);
         }
 
+        // Derrotado: no gira ni se desliza (si no, los cubitos caerian en sitios distintos de los calculados).
+        if (this.isDefeated()) {
+            if (!this.yawFrozen) {
+                this.frozenYaw = this.yBodyRot;
+                this.yawFrozen = true;
+            }
+            this.yBodyRot = this.frozenYaw;
+            this.yBodyRotO = this.frozenYaw;
+            this.setYRot(this.frozenYaw);
+            this.yRotO = this.frozenYaw;
+            this.yHeadRot = this.frozenYaw;
+            this.yHeadRotO = this.frozenYaw;
+            if (!this.level().isClientSide) {
+                this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            }
+        } else {
+            this.yawFrozen = false;
+        }
+
         // Servidor: las necesidades pasan con el tiempo y deciden la expresion y la energia.
         if (!this.level().isClientSide) {
             this.updateDefeatState();
@@ -476,6 +498,8 @@ public class SlimeGodEntity extends TamableAnimal {
 
     private void startDefeat() {
         this.dropCarriedBall();
+        this.frozenYaw = this.yBodyRot;
+        this.yawFrozen = true;
         this.setHealth(this.getMaxHealth());
         this.getNavigation().stop();
         this.entityData.set(DATA_DEFEAT_START, this.level().getGameTime());
