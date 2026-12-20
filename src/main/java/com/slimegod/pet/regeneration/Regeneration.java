@@ -17,12 +17,12 @@ import net.minecraft.nbt.CompoundTag;
  * se descargue o se recree junto al jugador.
  */
 public final class Regeneration {
-    /** Tiempo maximo que tarda un cubito en caer al suelo tras la explosion. */
-    public static final int BURST_TICKS = 55;
+    /** Orden de magnitud de lo que tarda la explosion (cada cubito cae segun su altura; ver SlimeGodModel). */
+    public static final int BURST_TICKS = 30;
     /** Tiempo hasta que empieza el reagrupamiento: 2 minutos (decision del usuario). */
     public static final int COOLDOWN_TICKS = 2 * 60 * 20;
     /** Duracion del reagrupamiento (PROVISIONAL). */
-    public static final int REGROUP_TICKS = 50;
+    public static final int REGROUP_TICKS = 25;
     public static final int TOTAL_TICKS = COOLDOWN_TICKS + REGROUP_TICKS;
 
     private Regeneration() {}

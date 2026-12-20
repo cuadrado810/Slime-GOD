@@ -84,16 +84,17 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private static final float[] RY = new float[COUNT];
     private static final float[] RZ = new float[COUNT];
 
-    /** Datos de la explosion de cada cubito: donde cae (en el suelo), cuanto tarda, altura del salto y como gira. */
+    /** Datos de la explosion de cada cubito: donde cae, velocidad inicial hacia arriba y como gira. */
     private static final float[] SCX = new float[COUNT];
     private static final float[] SCZ = new float[COUNT];
-    private static final float[] FLIGHT = new float[COUNT];
-    private static final float[] PEAK = new float[COUNT];
+    private static final float[] VY0 = new float[COUNT];
     private static final float[] TUMX = new float[COUNT];
     private static final float[] TUMZ = new float[COUNT];
     private static final float[] SPIN = new float[COUNT];
-    /** Altura del centro de un cubito apoyado en el suelo. */
+    /** Altura del centro de un cubito apoyado en el suelo (pixeles). */
     private static final float REST_Y = 0.5F;
+    /** Gravedad de los cubitos (pixeles por tick al cuadrado). */
+    private static final float GRAVITY = 0.7F;
 
     static {
         java.util.Random scatter = new java.util.Random(77L);
@@ -102,8 +103,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
             float radius = 6.0F + scatter.nextFloat() * 16.0F;
             SCX[i] = Mth.cos(angle) * radius;
             SCZ[i] = Mth.sin(angle) * radius;
-            FLIGHT[i] = 22.0F + scatter.nextFloat() * (Regeneration.BURST_TICKS - 22.0F);
-            PEAK[i] = 3.0F + scatter.nextFloat() * 7.0F;
+            VY0[i] = 3.0F + scatter.nextFloat() * 3.5F;
             TUMX[i] = (scatter.nextFloat() - 0.5F) * 12.0F;
             TUMZ[i] = (scatter.nextFloat() - 0.5F) * 12.0F;
             SPIN[i] = (scatter.nextFloat() - 0.5F) * 0.3F;
@@ -133,6 +133,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     /** Pixeles de 1 x 1 para dibujar las caras: oscuros (ojos/cejas) y rosas (mejillas). */
     private final ModelPart[] darkPixels = new ModelPart[DARK_PIXELS];
     private final ModelPart[] pinkPixels = new ModelPart[PINK_PIXELS];
+
+    /** Altura del suelo bajo cada cubito caido (pixeles); null = suelo plano. Lo rellena setupAnim. */
+    private float[] groundOffsets;
 
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
@@ -204,8 +207,24 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     @Override
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
+        float defeat = entity.getDefeatElapsed(ageInTicks);
+        this.groundOffsets = null;
+        if (defeat >= 0.0F) {
+            float[] cache = entity.getGroundCache(COUNT);
+            if (defeat >= 3.0F && !entity.isGroundCacheReady()) {
+                for (int i = 0; i < COUNT; i++) {
+                    cache[i] = entity.groundOffsetPx(SCX[i], SCZ[i]);
+                }
+                entity.setGroundCacheReady(true);
+            }
+            if (entity.isGroundCacheReady()) {
+                this.groundOffsets = cache;
+            }
+        } else {
+            entity.setGroundCacheReady(false);
+        }
         this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
-                entity.getDefeatElapsed(ageInTicks), limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+                defeat, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
     }
 
     /**
@@ -230,12 +249,19 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         float wave = Mth.sin(limbSwing * 0.7F);        // ondulacion al desplazarse
 
         // Reposo: respira suavemente. Movimiento: se aplasta y se alarga hacia delante, con ondulacion tipo oruga.
-        this.body.yScale = 1.0F + 0.05F * breathe * idle - 0.14F * move + 0.06F * wave * move;
-        this.body.zScale = 1.0F - 0.025F * breathe * idle + 0.14F * move - 0.06F * wave * move;
-        this.body.xScale = 1.0F - 0.025F * breathe * idle - 0.04F * move;
+        if (defeatElapsed >= 0.0F) {
+            // Derrotado: los cubitos del suelo no respiran ni se deforman.
+            this.body.xScale = 1.0F;
+            this.body.yScale = 1.0F;
+            this.body.zScale = 1.0F;
+        } else {
+            this.body.yScale = 1.0F + 0.05F * breathe * idle - 0.14F * move + 0.06F * wave * move;
+            this.body.zScale = 1.0F - 0.025F * breathe * idle + 0.14F * move - 0.06F * wave * move;
+            this.body.xScale = 1.0F - 0.025F * breathe * idle - 0.04F * move;
+        }
 
         // Gira un poco el cuerpo hacia donde mira.
-        this.body.yRot = Mth.clamp(netHeadYaw, -40.0F, 40.0F) * Mth.DEG_TO_RAD * 0.4F;
+        this.body.yRot = defeatElapsed >= 0.0F ? 0.0F : Mth.clamp(netHeadYaw, -40.0F, 40.0F) * Mth.DEG_TO_RAD * 0.4F;
 
         // Efecto gelatina: la parte alta se balancea en reposo y se inclina hacia delante (-Z) al avanzar.
         float sway = Mth.sin(ageInTicks * 0.11F - 0.8F) * 0.25F * idle;
@@ -262,19 +288,22 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 y += Mth.sin(limbSwing * 0.7F - Z[i] * 0.9F) * 0.10F * move;
             }
 
-            // Derrota: el slime explota desde dentro. Los cubitos salen despedidos, caen al suelo y se quedan alli;
-            // al terminar la recuperacion vuelven al nucleo en remolino.
+            // Derrota: el slime explota desde dentro. Cada cubito sale despedido, cae con gravedad hasta el suelo
+            // que tiene debajo y se queda alli; al terminar la recuperacion vuelve al nucleo en remolino.
             if (defeatElapsed >= 0.0F) {
                 float t = defeatElapsed;
                 float hx = x;
                 float hy = y;
                 float hz = z;
+                float restY = REST_Y + (this.groundOffsets != null ? this.groundOffsets[i] : 0.0F);
                 if (t < Regeneration.COOLDOWN_TICKS) {
-                    float u = Math.min(1.0F, t / FLIGHT[i]);
-                    float ease = 1.0F - (1.0F - u) * (1.0F - u);
-                    x = hx + (SCX[i] - hx) * ease;
-                    z = hz + (SCZ[i] - hz) * ease;
-                    y = hy + (REST_Y - hy) * u + 4.0F * PEAK[i] * u * (1.0F - u);
+                    float vy = VY0[i];
+                    float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (hy - restY));
+                    float flight = (vy + Mth.sqrt(disc)) / GRAVITY;          // lo que tarda en llegar al suelo
+                    float u = Math.min(1.0F, t / flight);
+                    x = hx + (SCX[i] - hx) * u;
+                    z = hz + (SCZ[i] - hz) * u;
+                    y = Math.max(restY, hy + vy * t - 0.5F * GRAVITY * t * t);
                     float tumble = 1.0F - u;
                     part.xRot = TUMX[i] * tumble;
                     part.zRot = TUMZ[i] * tumble;
@@ -284,17 +313,17 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     float smooth = u * u * (3.0F - 2.0F * u);
                     x = SCX[i] + (hx - SCX[i]) * smooth;
                     z = SCZ[i] + (hz - SCZ[i]) * smooth;
-                    y = REST_Y + (hy - REST_Y) * smooth + 2.0F * PEAK[i] * smooth * (1.0F - smooth);
-                    float swirl = (1.0F - smooth) * 2.2F;
+                    y = restY + (hy - restY) * smooth + 6.0F * smooth * (1.0F - smooth);
+                    float swirl = (1.0F - smooth) * 1.6F;
                     float cos = Mth.cos(swirl);
                     float sin = Mth.sin(swirl);
                     float rx = x * cos - z * sin;
                     z = x * sin + z * cos;
                     x = rx;
                     float flare = Mth.sin(u * (float) Math.PI);
-                    part.xRot = RX[i] * smooth + TUMX[i] * 0.25F * flare;
-                    part.zRot = RZ[i] * smooth + TUMZ[i] * 0.25F * flare;
-                    part.yRot = RY[i] + SPIN[i] * 30.0F * flare;
+                    part.xRot = RX[i] * smooth + TUMX[i] * 0.2F * flare;
+                    part.zRot = RZ[i] * smooth + TUMZ[i] * 0.2F * flare;
+                    part.yRot = RY[i];
                 }
             }
 

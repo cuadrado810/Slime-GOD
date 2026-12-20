@@ -234,6 +234,11 @@ public final class SlimeManager {
             return; // se acaba de crear: se le da tiempo a aparecer antes de comprobarlo
         }
         SlimeGodEntity existing = findEntity(player.server, record.activeId);
+        // Derrotado: se queda donde cayo hasta recuperarse (decision del usuario); no se trae ni se recrea.
+        if (existing != null ? existing.isDefeated()
+                : Regeneration.remainingTicks(record.snapshot, level.getGameTime()) > 0L) {
+            return;
+        }
         if (existing != null && existing.level() == level && existing.distanceToSqr(player) <= STUCK_DISTANCE_SQ) {
             return; // esta cargado y cerca: su propia IA lo teletransporta a ti si hace falta
         }
