@@ -134,8 +134,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private final ModelPart[] darkPixels = new ModelPart[DARK_PIXELS];
     private final ModelPart[] pinkPixels = new ModelPart[PINK_PIXELS];
 
-    /** Altura del suelo bajo cada cubito caido (pixeles); null = suelo plano. Lo rellena setupAnim. */
-    private float[] groundOffsets;
+    /** Estado del slime derrotado que se esta dibujando (solo durante setupAnim/animate); null si no esta derrotado. */
+    private SwarmSim sim;
+    private double simEntityY;
 
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
@@ -208,20 +209,19 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     public void setupAnim(SlimeGodEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
         float defeat = entity.getDefeatElapsed(ageInTicks);
-        this.groundOffsets = null;
+        this.sim = null;
         if (defeat >= 0.0F) {
-            float[] cache = entity.getGroundCache(COUNT);
-            if (defeat >= 1.0F && !entity.isGroundCacheReady()) {
-                for (int i = 0; i < COUNT; i++) {
-                    cache[i] = entity.groundOffsetPx(SCX[i], SCZ[i]);
-                }
-                entity.setGroundCacheReady(true);
+            SwarmSim state = SwarmSim.of(entity, COUNT);
+            this.simEntityY = Mth.lerp(ageInTicks - entity.tickCount, entity.yo, entity.getY());
+            if (defeat >= 1.0F) {
+                state.updateGround(entity, SCX, SCZ, defeat, ageInTicks);
             }
-            if (entity.isGroundCacheReady()) {
-                this.groundOffsets = cache;
+            if (defeat >= Regeneration.COOLDOWN_TICKS) {
+                state.stepRegroup(entity, defeat, X, Y, Z, SCX, SCZ);
             }
+            this.sim = state;
         } else {
-            entity.setGroundCacheReady(false);
+            SwarmSim.reset(entity);
         }
         this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
                 defeat, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
@@ -289,14 +289,14 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
             }
 
             // Derrota: el slime explota desde dentro. Cada cubito sale despedido, cae con gravedad hasta el suelo
-            // que tiene debajo y se queda alli; al terminar la recuperacion vuelve al nucleo en remolino.
-            if (defeatElapsed >= 0.0F) {
+            // que tiene debajo y se queda alli; al terminar la recuperacion vuelve en linea recta al slime.
+            if (defeatElapsed >= 0.0F && this.sim != null) {
                 float t = defeatElapsed;
                 float hx = x;
                 float hy = y;
                 float hz = z;
-                float restY = REST_Y + (this.groundOffsets != null ? this.groundOffsets[i] : 0.0F);
                 if (t < Regeneration.COOLDOWN_TICKS) {
+                    float restY = REST_Y + this.sim.restOffsetPx(i, this.simEntityY);
                     float vy = VY0[i];
                     float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (hy - restY));
                     float flight = (vy + Mth.sqrt(disc)) / GRAVITY;          // lo que tarda en llegar al suelo
@@ -309,20 +309,14 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     part.zRot = TUMZ[i] * tumble;
                     part.yRot = RY[i] + SPIN[i] * t * tumble;
                 } else {
+                    // Reagrupamiento: recto desde donde esta hasta el slime (sin girar, sin arcos, sin atravesar bloques).
                     float u = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS);
                     float smooth = u * u * (3.0F - 2.0F * u);
-                    x = SCX[i] + (hx - SCX[i]) * smooth;
-                    z = SCZ[i] + (hz - SCZ[i]) * smooth;
-                    y = restY + (hy - restY) * smooth + 6.0F * smooth * (1.0F - smooth);
-                    float swirl = Mth.sin(u * (float) Math.PI) * 1.4F;   // 0 al principio y al final: sin saltos
-                    float cos = Mth.cos(swirl);
-                    float sin = Mth.sin(swirl);
-                    float rx = x * cos - z * sin;
-                    z = x * sin + z * cos;
-                    x = rx;
-                    float flare = Mth.sin(u * (float) Math.PI);
-                    part.xRot = RX[i] * smooth + TUMX[i] * 0.2F * flare;
-                    part.zRot = RZ[i] * smooth + TUMZ[i] * 0.2F * flare;
+                    x = this.sim.outX[i];
+                    y = this.sim.outY[i];
+                    z = this.sim.outZ[i];
+                    part.xRot = RX[i] * smooth;
+                    part.zRot = RZ[i] * smooth;
                     part.yRot = RY[i];
                 }
             }

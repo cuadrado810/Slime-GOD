@@ -80,13 +80,9 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final double SPEED_STARVING = 0.15D;
 
     private final PetNeeds needs = new PetNeeds();
-    /** Solo cliente: altura del suelo bajo cada cubito caido (en pixeles respecto a los pies del slime). */
-    private float[] groundCache;
-    private boolean groundCacheReady;
     /** Orientacion fija mientras esta derrotado (para que no gire y los cubitos caigan donde se calculo). */
     private float frozenYaw;
     private boolean yawFrozen;
-    private Vec3 groundCacheOrigin = Vec3.ZERO;
     /** La pelota que lleva en este momento, si esta jugando. */
     private ItemStack carriedBall = ItemStack.EMPTY;
     /** La ultima pelota que dejo el: la ignora hasta que se recoja, para no repetir el juego sin parar. */
@@ -440,50 +436,6 @@ public class SlimeGodEntity extends TamableAnimal {
         }
         float elapsed = (this.level().getGameTime() - start) + (ageInTicks - this.tickCount);
         return elapsed >= Regeneration.TOTAL_TICKS ? -1.0F : Math.max(0.0F, elapsed);
-    }
-
-    // ---- Solo cliente: cada cubito caido se apoya en el suelo que tiene debajo (terreno irregular) ----
-
-    public float[] getGroundCache(int size) {
-        if (this.groundCache == null || this.groundCache.length != size) {
-            this.groundCache = new float[size];
-            this.groundCacheReady = false;
-        }
-        return this.groundCache;
-    }
-
-    /** Valido solo si el slime no se ha movido desde que se calculo. */
-    public boolean isGroundCacheReady() {
-        return this.groundCacheReady && this.position().distanceToSqr(this.groundCacheOrigin) < 2.25D;
-    }
-
-    public void setGroundCacheReady(boolean ready) {
-        this.groundCacheReady = ready;
-        if (ready) {
-            this.groundCacheOrigin = this.position();
-        }
-    }
-
-    /**
-     * Altura del suelo en el punto (mx, mz) del modelo (pixeles, relativo al centro del slime), como
-     * desplazamiento en pixeles respecto a los pies del slime. Negativo = el suelo esta mas abajo.
-     */
-    public float groundOffsetPx(float mx, float mz) {
-        float yaw = this.yBodyRot * Mth.DEG_TO_RAD;
-        double fx = -Mth.sin(yaw);
-        double fz = Mth.cos(yaw);
-        double rx = Mth.cos(yaw);
-        double rz = Mth.sin(yaw);
-        double wx = this.getX() + (mx * rx - mz * fx) / 16.0D;
-        double wz = this.getZ() + (mx * rz - mz * fz) / 16.0D;
-        Vec3 from = new Vec3(wx, this.getY() + 1.5D, wz);
-        Vec3 to = new Vec3(wx, this.getY() - 6.0D, wz);
-        BlockHitResult hit = this.level().clip(
-                new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        if (hit.getType() == HitResult.Type.MISS) {
-            return -96.0F;
-        }
-        return Mth.clamp((float) ((hit.getLocation().y - this.getY()) * 16.0D), -96.0F, 24.0F);
     }
 
     /** Al llegar a 0 de vida no muere: se dispersa y se recupera. Solo /kill lo mata de verdad. */
