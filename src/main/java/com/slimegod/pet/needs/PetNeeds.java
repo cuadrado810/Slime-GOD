@@ -54,6 +54,14 @@ public class PetNeeds {
         return this.affection;
     }
 
+    public void setHunger(float value) {
+        this.hunger = Mth.clamp(value, 0.0F, MAX);
+    }
+
+    public void setAffection(float value) {
+        this.affection = Mth.clamp(value, 0.0F, MAX);
+    }
+
     public boolean isHungry() {
         return this.hunger <= HUNGRY_BELOW;
     }

@@ -147,10 +147,11 @@ final class SwarmSim {
         BlockState state = level.getBlockState(pos);
         VoxelShape collision = state.getCollisionShape(level, pos);
         VoxelShape visible = state.getShape(level, pos);
+        // Altura exacta donde el rayo toca el bloque (en una escalera: 0.5 en el escalon bajo, 1 en el alto)...
         double top = hit.getLocation().y;
         if (!collision.isEmpty() && !visible.isEmpty()) {
-            // Una valla tiene 1.5 de hitbox pero se ve de 1: el cubito se apoya en lo que se ve.
-            top = pos.getY() + Math.min(collision.max(Direction.Axis.Y), visible.max(Direction.Axis.Y));
+            // ...pero nunca mas alta que lo que se ve (una valla tiene 1.5 de hitbox y se ve de 1).
+            top = Math.min(top, pos.getY() + visible.max(Direction.Axis.Y));
         }
         return (float) top;
     }

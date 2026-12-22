@@ -298,6 +298,92 @@ public final class SlimeManager {
 
     // ------------------------------------------------------------------ utilidades
 
+    // ------------------------------------------------------------------ comandos (solo operadores)
+
+    /** Resultado de un comando: si ha ido bien y el mensaje para quien lo ejecuta. */
+    public record Result(boolean ok, String message) {}
+
+    /** /slimegod revivir: salta la espera del slime derrotado y empieza ya el reagrupamiento. */
+    public static Result revive(ServerPlayer target) {
+        MinecraftServer server = target.server;
+        SlimeGodSavedData data = SlimeGodSavedData.of(server);
+        SlimeGodSavedData.Record record = data.get(target.getUUID());
+        String name = target.getGameProfile().getName();
+        if (record == null) {
+            return new Result(false, name + " no tiene slime.");
+        }
+        if (record.mode == SlimeGodSavedData.Mode.HAT) {
+            return new Result(false, "El slime de " + name + " lo lleva en la cabeza: no esta derrotado.");
+        }
+        long now = target.serverLevel().getGameTime();
+        SlimeGodEntity loaded = record.mode == SlimeGodSavedData.Mode.WORLD ? findEntity(server, record.activeId) : null;
+        if (record.mode == SlimeGodSavedData.Mode.WORLD) {
+            if (loaded != null) {
+                if (!loaded.isDefeated()) {
+                    return new Result(false, "El slime de " + name + " no esta derrotado.");
+                }
+                if (loaded.level() == target.level()) {
+                    loaded.reviveNow();
+                    return new Result(true, "Reviviendo el slime de " + name + ".");
+                }
+            } else if (Regeneration.remainingTicks(record.snapshot, now) <= 0L) {
+                return new Result(false, "El slime de " + name + " no esta derrotado.");
+            }
+        }
+        // Esta guardado en el orbe, en otra dimension o descargado: se recrea junto al jugador ya reagrupandose.
+        CompoundTag snapshot = record.snapshot;
+        if (loaded != null) {
+            CompoundTag fresh = snapshotOf(loaded);
+            if (fresh != null) {
+                snapshot = fresh;
+            }
+        }
+        if (snapshot == null || !snapshot.contains("id")) {
+            snapshot = null;   // sin copia: se crea uno nuevo
+        } else {
+            snapshot = snapshot.copy();
+            snapshot.putLong("DefeatStart", now - Regeneration.COOLDOWN_TICKS);
+        }
+        if (!spawnNear(target, snapshot, data)) {
+            return new Result(false, "No se pudo crear el slime de " + name + ".");
+        }
+        if (loaded != null) {
+            loaded.dropCarriedBall();
+            loaded.discard();
+        }
+        return new Result(true, "Slime de " + name + " revivido junto a el.");
+    }
+
+    /** /slimegod hambre|afecto: pone esa necesidad al porcentaje indicado (0 a 100). */
+    public static Result setNeed(ServerPlayer target, boolean hunger, float value) {
+        SlimeGodSavedData data = SlimeGodSavedData.of(target.server);
+        SlimeGodSavedData.Record record = data.get(target.getUUID());
+        String name = target.getGameProfile().getName();
+        String label = hunger ? "hambre" : "afecto";
+        if (record == null) {
+            return new Result(false, name + " no tiene slime.");
+        }
+        SlimeGodEntity loaded = record.mode == SlimeGodSavedData.Mode.WORLD ? findEntity(target.server, record.activeId) : null;
+        if (loaded != null) {
+            if (hunger) {
+                loaded.getNeeds().setHunger(value);
+            } else {
+                loaded.getNeeds().setAffection(value);
+            }
+            CompoundTag snapshot = snapshotOf(loaded);
+            if (snapshot != null) {
+                data.updateSnapshot(target.getUUID(), snapshot);
+            }
+        } else if (record.snapshot != null && record.snapshot.contains("id")) {
+            CompoundTag snapshot = record.snapshot.copy();
+            snapshot.putFloat(hunger ? "Hunger" : "Affection", value);
+            data.updateSnapshot(target.getUUID(), snapshot);
+        } else {
+            return new Result(false, "El slime de " + name + " aun no tiene datos guardados; prueba en unos segundos.");
+        }
+        return new Result(true, "El " + label + " del slime de " + name + " ahora es " + Math.round(value) + "%.");
+    }
+
     /** Guarda ya una copia del estado del slime (por ejemplo, justo al ser derrotado). */
     public static void saveSnapshot(SlimeGodEntity slime) {
         UUID owner = slime.getOwnerUUID();

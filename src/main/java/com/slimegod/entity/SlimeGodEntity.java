@@ -438,6 +438,11 @@ public class SlimeGodEntity extends TamableAnimal {
         return elapsed >= Regeneration.TOTAL_TICKS ? -1.0F : Math.max(0.0F, elapsed);
     }
 
+    /** Salta la espera: empieza ya el reagrupamiento (lo usa el comando /slimegod revivir). */
+    public void reviveNow() {
+        this.entityData.set(DATA_DEFEAT_START, this.level().getGameTime() - Regeneration.COOLDOWN_TICKS);
+    }
+
     /** Al llegar a 0 de vida no muere: se dispersa y se recupera. Solo /kill lo mata de verdad. */
     @Override
     public void die(DamageSource source) {
