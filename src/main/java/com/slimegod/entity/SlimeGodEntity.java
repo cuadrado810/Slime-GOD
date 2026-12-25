@@ -3,6 +3,8 @@ package com.slimegod.entity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
 import com.slimegod.manager.SlimeManager;
+import com.slimegod.network.OpenSlimeScreenPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import com.slimegod.pet.needs.PetNeeds;
 import com.slimegod.pet.play.FetchBallGoal;
 import com.slimegod.pet.regeneration.Regeneration;
@@ -74,6 +76,12 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final EntityDataAccessor<Long> DATA_DEFEAT_START =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
 
+    /** Hambre y afecto (0-100), copiados al cliente para la interfaz. */
+    private static final EntityDataAccessor<Float> DATA_HUNGER =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_AFFECTION =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+
     /** Velocidades segun el hambre (PROVISIONAL: "con hambre es menos activo"). */
     private static final double SPEED_NORMAL = 0.30D;
     private static final double SPEED_HUNGRY = 0.21D;
@@ -130,6 +138,8 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
         builder.define(DATA_EXPRESSION, 0);
         builder.define(DATA_DEFEAT_START, -1L);
+        builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
+        builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
     }
 
     public int getColor() {
@@ -154,6 +164,15 @@ public class SlimeGodEntity extends TamableAnimal {
 
     public PetNeeds getNeeds() {
         return this.needs;
+    }
+
+    /** Hambre que ve el cliente (se actualiza cada medio segundo). */
+    public float getSyncedHunger() {
+        return this.entityData.get(DATA_HUNGER);
+    }
+
+    public float getSyncedAffection() {
+        return this.entityData.get(DATA_AFFECTION);
     }
 
     /** Reaccion temporal: muestra esa expresion durante unos ticks. */
@@ -209,10 +228,18 @@ public class SlimeGodEntity extends TamableAnimal {
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
 
+        // Shift + clic derecho con un palo: abre la interfaz del slime.
+        if (stack.is(Items.STICK) && player.isShiftKeyDown() && this.isOwnedBy(player)) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                PacketDistributor.sendToPlayer(serverPlayer, new OpenSlimeScreenPayload(this.getId()));
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
         // Comida: cualquier comida de Minecraft. El slime se la come y se le quita el hambre.
         FoodProperties food = stack.get(DataComponents.FOOD);
         if (food != null && this.isOwnedBy(player)) {
-            if (this.needs.isFull()) {
+            if (this.needs.isFull() && this.getHealth() >= this.getMaxHealth()) {
                 if (!this.level().isClientSide) {
                     player.displayClientMessage(Component.translatable("message.slimegod.feed.full"), true);
                 }
@@ -221,6 +248,7 @@ public class SlimeGodEntity extends TamableAnimal {
             if (!this.level().isClientSide) {
                 ItemStack remainder = stack.getCraftingRemainingItem();
                 this.needs.feed(food.nutrition());
+                this.heal(food.nutrition() * Regeneration.FOOD_HEAL_PER_NUTRITION);
                 if (!player.getAbilities().instabuild) {
                     stack.shrink(1);
                     if (!remainder.isEmpty() && !player.addItem(remainder)) {
@@ -331,6 +359,13 @@ public class SlimeGodEntity extends TamableAnimal {
             this.updateDefeatState();
             if (!this.isDefeated()) {
                 this.needs.tick();
+                if (this.tickCount % Regeneration.HEAL_INTERVAL_TICKS == 0) {
+                    this.heal(1.0F);
+                }
+            }
+            if (this.tickCount % 10 == 0) {
+                this.entityData.set(DATA_HUNGER, this.needs.getHunger());
+                this.entityData.set(DATA_AFFECTION, this.needs.getAffection());
             }
             if (this.reactionTicks > 0) {
                 this.reactionTicks--;

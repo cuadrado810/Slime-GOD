@@ -17,6 +17,11 @@ import net.minecraft.nbt.CompoundTag;
  * se descargue o se recree junto al jugador.
  */
 public final class Regeneration {
+    /** Vida: recupera 1 punto (medio corazon) cada 10 segundos. */
+    public static final int HEAL_INTERVAL_TICKS = 200;
+    /** Al comer cura al instante 1 punto por cada punto de nutricion (pan = 5). */
+    public static final float FOOD_HEAL_PER_NUTRITION = 1.0F;
+
     /** Orden de magnitud de lo que tarda la explosion (cada cubito cae segun su altura; ver SlimeGodModel). */
     public static final int BURST_TICKS = 30;
     /** Tiempo hasta que empieza el reagrupamiento: 2 minutos (decision del usuario). */

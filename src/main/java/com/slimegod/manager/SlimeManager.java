@@ -384,6 +384,36 @@ public final class SlimeManager {
         return new Result(true, "El " + label + " del slime de " + name + " ahora es " + Math.round(value) + "%.");
     }
 
+    /** /slimegod vida: pone la vida al porcentaje indicado. Con 0 el slime es derrotado. */
+    public static Result setHealth(ServerPlayer target, int percent) {
+        SlimeGodSavedData data = SlimeGodSavedData.of(target.server);
+        SlimeGodSavedData.Record record = data.get(target.getUUID());
+        String name = target.getGameProfile().getName();
+        if (record == null) {
+            return new Result(false, name + " no tiene slime.");
+        }
+        SlimeGodEntity loaded = record.mode == SlimeGodSavedData.Mode.WORLD ? findEntity(target.server, record.activeId) : null;
+        if (loaded != null) {
+            if (loaded.isDefeated()) {
+                return new Result(false, "El slime de " + name + " esta derrotado: usa /slimegod revivir.");
+            }
+            loaded.setHealth(loaded.getMaxHealth() * percent / 100.0F);
+            if (percent == 0) {
+                loaded.die(loaded.damageSources().generic());
+            }
+            saveSnapshot(loaded);
+        } else if (percent == 0) {
+            return new Result(false, "Para derrotarlo, el slime de " + name + " debe estar en el mundo.");
+        } else if (record.snapshot != null && record.snapshot.contains("id")) {
+            CompoundTag snapshot = record.snapshot.copy();
+            snapshot.putFloat("Health", 20.0F * percent / 100.0F);   // 20 = vida maxima
+            data.updateSnapshot(target.getUUID(), snapshot);
+        } else {
+            return new Result(false, "El slime de " + name + " aun no tiene datos guardados; prueba en unos segundos.");
+        }
+        return new Result(true, "La vida del slime de " + name + " ahora es " + percent + "%.");
+    }
+
     /** Guarda ya una copia del estado del slime (por ejemplo, justo al ser derrotado). */
     public static void saveSnapshot(SlimeGodEntity slime) {
         UUID owner = slime.getOwnerUUID();

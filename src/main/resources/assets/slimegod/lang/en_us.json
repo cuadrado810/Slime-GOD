@@ -15,5 +15,16 @@
   "message.slimegod.feed.full": "Your slime is not hungry.",
   "message.slimegod.defeated": "Your slime was defeated. It will recover in about 2 minutes.",
   "message.slimegod.summon.recovering": "Your slime is recovering. Back in %s seconds.",
-  "message.slimegod.core.remaining": "Your slime will be back in %s seconds."
+  "message.slimegod.core.remaining": "Your slime will be back in %s seconds.",
+  "gui.slimegod.stats": "Statistics",
+  "gui.slimegod.skills": "Skills",
+  "gui.slimegod.custom": "Customization",
+  "gui.slimegod.settings": "Settings",
+  "gui.slimegod.soon": "Coming soon",
+  "gui.slimegod.back": "Back",
+  "gui.slimegod.rename": "Rename",
+  "gui.slimegod.health": "Health",
+  "gui.slimegod.hunger": "Hunger",
+  "gui.slimegod.affection": "Affection",
+  "gui.slimegod.default_name": "Slime"
 }

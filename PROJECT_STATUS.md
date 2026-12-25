@@ -1,6 +1,6 @@
 # PROJECT_STATUS — SLIME GOD
 
-Estado del mod para continuar en una conversación nueva. **Siguiente fase: Fase 4 (interfaz).**
+Estado del mod para continuar en una conversación nueva. **Fase 4 (interfaz) programada, pendiente de compilar y probar.**
 
 ## 0. Para la conversación nueva
 El usuario sube el proyecto entero (GitHub → **Code → Download ZIP**). Ese ZIP es la versión buena: descomprímelo y trabaja sobre él. Lee este archivo antes de tocar nada.
@@ -92,11 +92,10 @@ Fuera de Java: `tools/generar_texturas.py` (genera atlas y `SwarmData`; bloques 
 - Derrota: `die()` sobrescrito (solo `/kill` mata), `setNoAi`, orientación congelada, hora de juego absoluta (`DefeatStart`).
 - Error ya visto: `PlayerSkin` es `net.minecraft.client.resources.PlayerSkin`.
 
-## 7. Siguiente paso: Fase 4 — Interfaz
-**Preguntar antes de programar:**
-1. ¿Con qué gesto se abre? (Shift + clic derecho con mano vacía ya es el gorro.)
-2. ¿Qué muestra ahora? (hambre, afecto, estado, color, nombre...)
-3. ¿Qué botones tiene? (p. ej. el de cabeza/hombros que quiere a futuro.)
-4. ¿Estilo visual?
+## 7. Fase 4 — Interfaz (entregada, SIN PROBAR)
+- Shift + clic derecho con un **palo** abre `client/ui/SlimeScreen` (diseño según `interfaz.png` del usuario): miniatura, nombre (por defecto "Slime") con lápiz (sincronizado con la etiqueta; máx. 50), Estadísticas (vida, hambre, afecto) y Habilidades / Personalización / Ajustes = "Próximamente".
+- **Vida:** 20 puntos; se cura 1 punto cada 10 s y al comer cura al instante 1 por punto de nutrición (ajustable en `Regeneration`). `/slimegod vida <jugador> <0-100>` (0 = derrotado).
+- Nuevos: `client/ui/SlimeScreen, SlimeButton, UiDraw`, `network/OpenSlimeScreenPayload, RenameSlimePayload`.
+- Nota: el slime ya perdía vida por golpe antes (20 puntos); "cualquier daño lo derrota" en §3 significa cualquier tipo de daño.
 
-Después: **Fase 5** (árbol de habilidades, especializaciones, transformaciones), **Fase 6** (animaciones extra), hombros, núcleo/silbato.
+Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, transformaciones), **Fase 6** (animaciones), hombros, núcleo/silbato.
