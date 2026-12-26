@@ -7,11 +7,12 @@ import net.minecraft.network.chat.Component;
 
 /** Boton azul con icono. */
 class SlimeButton extends Button {
-    private final String[] icon;
+    /** Numero de icono, o -1 si es un boton de texto. */
+    private final int icon;
     /** true = solo el icono, sin fondo (el lapiz). */
     private final boolean bare;
 
-    SlimeButton(int x, int y, int w, int h, Component text, String[] icon, boolean bare, OnPress onPress) {
+    SlimeButton(int x, int y, int w, int h, Component text, int icon, boolean bare, OnPress onPress) {
         super(x, y, w, h, text, onPress, DEFAULT_NARRATION);
         this.icon = icon;
         this.bare = bare;
@@ -20,22 +21,22 @@ class SlimeButton extends Button {
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         boolean hover = this.isHoveredOrFocused();
+        int x = this.getX();
+        int y = this.getY();
         if (this.bare) {
-            if (hover) {
-                g.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, 0x6063E6FF);
-            }
-            UiDraw.icon(g, this.icon, this.getX() + 2, this.getY() + 2, 1);
+            UiDraw.icon(g, this.icon, x - 4, y - (hover ? 6 : 4));   // el lapiz sube un poco al pasar el raton
             return;
         }
-        UiDraw.panel(g, this.getX(), this.getY(), this.width, this.height,
-                hover ? 0xF02A67C8 : 0xF0143C8C, hover ? 0xFFFFFFFF : UiDraw.BORDER);
         var font = Minecraft.getInstance().font;
-        int textY = this.getY() + (this.height - 8) / 2;
-        if (this.icon == null) {
-            g.drawCenteredString(font, this.getMessage(), this.getX() + this.width / 2, textY, UiDraw.TEXT);
+        int textY = y + (this.height - 8) / 2;
+        if (this.icon < 0) {
+            UiDraw.panel(g, x, y, this.width, this.height,
+                    hover ? 0xF02A67C8 : 0xF0143C8C, hover ? 0xFFFFFFFF : UiDraw.BORDER);
+            g.drawCenteredString(font, this.getMessage(), x + this.width / 2, textY, UiDraw.TEXT);
         } else {
-            UiDraw.icon(g, this.icon, this.getX() + 7, this.getY() + (this.height - this.icon.length * 2) / 2, 2);
-            g.drawString(font, this.getMessage(), this.getX() + 30, textY, UiDraw.TEXT);
+            UiDraw.image(g, UiDraw.BUTTON, x, y, 0, hover ? 52 : 0, 132, 52, 132, 104);
+            UiDraw.icon(g, this.icon, x + 8, y + 10);
+            g.drawString(font, this.getMessage(), x + 43, textY, UiDraw.TEXT);
         }
     }
 }

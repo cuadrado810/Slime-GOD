@@ -1,0 +1,103 @@
+from PIL import Image, ImageDraw, ImageFilter, ImageChops
+import random
+random.seed(7)
+OUT='src/main/resources/assets/slimegod/textures/gui/'
+def mask(size): return Image.new('L',size,0)
+def grow(m,n):
+    for _ in range(n): m=m.filter(ImageFilter.MaxFilter(3))
+    return m
+def shrink(m,n):
+    for _ in range(n): m=m.filter(ImageFilter.MinFilter(3))
+    return m
+def grad(size,top,bot,y0,y1):
+    im=Image.new('RGBA',size); d=ImageDraw.Draw(im)
+    for y in range(size[1]):
+        t=min(1,max(0,(y-y0)/(y1-y0)))
+        d.line([(0,y),(size[0],y)],fill=tuple(int(a+(b-a)*t) for a,b in zip(top,bot)))
+    return im
+def paint(canvas,m,fill):
+    layer=fill.copy(); layer.putalpha(ImageChops.multiply(fill.getchannel('A'),m)); canvas.alpha_composite(layer)
+def solid(size,c): return Image.new('RGBA',size,c)
+def jelly(canvas,m,top,bot,y0,y1,glow=True,border=3):
+    s=canvas.size
+    if glow:
+        g=grow(m,5).filter(ImageFilter.GaussianBlur(4))
+        paint(canvas,ImageChops.subtract(g,m),solid(s,(90,230,255,200)))
+    paint(canvas,m,grad(s,(130,240,255,255),(75,205,255,255),y0,y1))   # borde
+    inner=shrink(m,border)
+    paint(canvas,inner,grad(s,top,bot,y0,y1))
+    rim=ImageChops.subtract(inner,shrink(inner,6).filter(ImageFilter.GaussianBlur(3)))
+    paint(canvas,ImageChops.multiply(rim,inner),solid(s,(90,200,255,170)))   # luz interior
+def blob(d,x0,y0,x1,y1,r=8):
+    d.rounded_rectangle([x0,y0,x1,y1],r,fill=255)
+def sq(d,x,y,w,h): d.rounded_rectangle([x,y,x+w-1,y+h-1],2,fill=255)
+def spark(im,x,y,r=4):
+    d=ImageDraw.Draw(im); c=(150,240,255,255)
+    d.rectangle([x-1,y-r,x,y+r],fill=c); d.rectangle([x-r,y-1,x+r-1,y],fill=c)
+    d.rectangle([x-1,y-1,x,y],fill=(255,255,255,255))
+
+# ---- fondo 320x200
+S=(320,200); c=Image.new('RGBA',S)
+m=mask(S); d=ImageDraw.Draw(m); blob(d,16,52,303,190,12)
+# bultos irregulares del borde
+for x,y,w,h in [(10,66,12,34),(12,112,8,22),(8,150,14,30),(14,178,16,14),(30,186,34,10),(70,188,20,6),(120,188,60,5),(226,187,30,7),(268,182,34,14),(298,160,12,24),(300,110,8,26),(296,68,16,30),(282,49,20,10),(262,50,24,6),(20,49,26,10)]:
+    sq(d,x,y,w,h)
+jelly(c,m,(48,128,235,240),(22,70,175,240),50,192)
+n=mask(S); d=ImageDraw.Draw(n); blob(d,72,24,258,62,9); sq(d,254,34,8,18); sq(d,120,22,26,5); sq(d,200,21,34,6)
+jelly(c,n,(36,100,205,255),(16,56,140,255),24,62,glow=False,border=2)
+# gotas
+for x,y,w,h in [(6,40,13,9),(14,50,8,8),(2,58,7,7),(58,10,8,8),(266,30,8,11),(272,45,11,8),(286,38,6,6),(296,52,10,12),(308,66,8,8),(288,40,5,5)]:
+    k=mask(S); sq(ImageDraw.Draw(k),x,y,w,h); jelly(c,k,(120,225,255,255),(60,180,250,255),y,y+h,border=1)
+    ImageDraw.Draw(c).rectangle([x+2,y+2,x+3,y+3],fill=(235,255,255,255))
+# reflejos
+d=ImageDraw.Draw(c)
+for r in [(26,57,54,59),(22,62,25,80),(268,57,290,59),(294,62,296,70),(98,28,132,29),(22,182,25,186)]:
+    d.rectangle(r,fill=(210,250,255,230))
+spark(c,92,34,5); spark(c,278,66,3); spark(c,160,66,2)
+c.save(OUT+'menu.png')
+
+# ---- botones 132x52 (normal arriba, resaltado abajo)
+b=Image.new('RGBA',(132,104))
+for i,(t,bt) in enumerate([((22,62,150,255),(30,84,190,255)),((40,100,205,255),(60,140,240,255))]):
+    s=(132,52); im=Image.new('RGBA',s); m=mask(s); d=ImageDraw.Draw(m); blob(d,1,1,130,50,8); sq(d,0,14,4,16); sq(d,128,26,4,14)
+    jelly(im,m,t,bt,0,52,glow=False,border=2)
+    ImageDraw.Draw(im).rectangle([8,5,30,6],fill=(190,245,255,200))
+    spark(im,11,13,3); spark(im,120,40,2)
+    b.paste(im,(0,52*i))
+b.save(OUT+'button.png')
+
+# ---- iconos 32x32 en fila: barras, estrella, paleta, engranaje, lapiz
+ic=Image.new('RGBA',(160,32))
+def icon(i,shape,top,bot,extra=None):
+    s=(32,32); m=mask(s); shape(ImageDraw.Draw(m)); im=Image.new('RGBA',s)
+    paint(im,grow(m,2),solid(s,(10,30,90,255))); paint(im,m,grad(s,top,bot,3,29))
+    hl=ImageChops.subtract(m,ImageChops.offset(m,2,2)); paint(im,ImageChops.multiply(hl,m),solid(s,(255,255,255,150)))
+    if extra: extra(ImageDraw.Draw(im))
+    ic.paste(im,(32*i,0))
+icon(0,lambda d:[d.rectangle(r,fill=255) for r in [(3,18,9,28),(12,11,18,28),(21,3,28,28)]],(150,240,255,255),(40,160,240,255))
+icon(1,lambda d:d.polygon([(16,2),(20,11),(29,12),(23,19),(26,29),(16,24),(6,29),(9,19),(3,12),(12,11)],fill=255),(160,245,255,255),(40,160,240,255))
+def pal(d):
+    d.ellipse([2,3,29,28],fill=255); d.ellipse([19,17,33,29],fill=0)
+def dots(d):
+    for x,y,col in [(12,6,(40,110,235)),(21,11,(160,55,100)),(6,13,(40,110,235)),(11,21,(35,150,140))]:
+        d.rectangle([x,y,x+4,y+4],fill=col+(255,))
+icon(2,pal,(255,220,100,255),(225,160,50,255),dots)
+def gear(d):
+    for r in [(13,2,18,29),(2,13,29,18)]: d.rectangle(r,fill=255)
+    for p in [[(5,8),(8,5),(27,24),(24,27)],[(24,5),(27,8),(8,27),(5,24)]]: d.polygon(p,fill=255)
+    d.ellipse([6,6,25,25],fill=255); d.ellipse([11,11,20,20],fill=0)
+icon(3,gear,(240,248,255,255),(165,190,240,255))
+def pen(d): d.polygon([(4,28),(6,20),(22,4),(28,10),(12,26)],fill=255)
+def tip(d):
+    d.polygon([(4,28),(6,20),(12,26)],fill=(240,220,190,255)); d.polygon([(4,28),(5,24),(8,27)],fill=(40,30,30,255))
+    d.polygon([(19,7),(22,4),(28,10),(25,13)],fill=(220,120,90,255))
+icon(4,pen,(255,230,90,255),(240,180,30,255),tip)
+ic.save(OUT+'icons.png')
+
+# vista previa
+p=Image.new('RGBA',S,(110,140,170,255)); p.alpha_composite(Image.open(OUT+'menu.png'))
+bt=Image.open(OUT+'button.png'); f=ImageDraw.Draw(p)
+for k,(x,y,t) in enumerate([(24,72,'Estadisticas'),(164,72,'Habilidades'),(24,130,'Personalizacion'),(164,130,'Ajustes')]):
+    p.alpha_composite(bt.crop((0,0,132,52)),(x,y)); p.alpha_composite(ic.crop((32*k,0,32*k+32,32)),(x+8,y+10)); f.text((x+43,y+21),t,fill=(220,245,255,255))
+p.alpha_composite(ic.crop((128,0,160,32)).resize((24,24),0),(228,31))
+p.resize((960,600),0).save('/tmp/prev.png')

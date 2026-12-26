@@ -1,27 +1,14 @@
 package com.slimegod.client.ui;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.slimegod.SlimeGodMod;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
 
-/** Dibujo de los paneles e iconos de la interfaz (todo por codigo, sin texturas). */
+/** Dibujo de los paneles e iconos de la interfaz (las texturas se generan con tools/gui_art.py). */
 final class UiDraw {
     static final int BORDER = 0xFF63E6FF;
     static final int TEXT = 0xFFD8F6FF;
-
-    static final String[] BARS = {
-            "........ww", "........ww", "....ww..ww", "....ww..ww", "ww..ww..ww",
-            "ww..ww..ww", "ww..ww..ww", "ww..ww..ww"};
-    static final String[] STAR = {
-            "....ww....", "....ww....", "...wwww...", "wwwwwwwwww", ".wwwwwwww.",
-            "..wwwwww..", "..wwwwww..", ".www..www.", ".ww....ww."};
-    static final String[] PALETTE = {
-            "...yyyy...", ".yybbyyyy.", ".yybbyrry.", "yyyyyyrryy", "ybbyyyyyyy",
-            "ybbyyyy...", ".yyggyyy..", "..yggyyy..", "...yyyy..."};
-    static final String[] GEAR = {
-            "....ss....", ".ss.ss.ss.", ".ssssssss.", "..ss..ss..", "sss....sss",
-            "sss....sss", "..ss..ss..", ".ssssssss.", ".ss.ss.ss.", "....ss...."};
-    static final String[] PENCIL = {
-            ".......rr.", "......yrrr", ".....yyyr.", "....yyy...", "...yyy....",
-            "..yyy.....", ".wyy......", ".ww.......", "k........."};
 
     private UiDraw() {}
 
@@ -34,24 +21,20 @@ final class UiDraw {
         g.fill(x + 2, y + 4, x + w - 2, y + h - 4, fill);
     }
 
-    /** Icono pixel art: cada letra es un color. */
-    static void icon(GuiGraphics g, String[] rows, int x, int y, int pixel) {
-        for (int row = 0; row < rows.length; row++) {
-            for (int col = 0; col < rows[row].length(); col++) {
-                int color = switch (rows[row].charAt(col)) {
-                    case 'w' -> 0xFF6FE0FF;
-                    case 'y' -> 0xFFF2C94C;
-                    case 'r' -> 0xFFC0506A;
-                    case 'g' -> 0xFF2FA88F;
-                    case 'b' -> 0xFF2F80ED;
-                    case 's' -> 0xFFD5E4FF;
-                    case 'k' -> 0xFF202030;
-                    default -> 0;
-                };
-                if (color != 0) {
-                    g.fill(x + col * pixel, y + row * pixel, x + (col + 1) * pixel, y + (row + 1) * pixel, color);
-                }
-            }
-        }
+    static final ResourceLocation MENU = SlimeGodMod.id("textures/gui/menu.png");
+    static final ResourceLocation BUTTON = SlimeGodMod.id("textures/gui/button.png");
+    private static final ResourceLocation ICONS = SlimeGodMod.id("textures/gui/icons.png");
+
+    /** Dibuja un trozo de textura respetando la transparencia. */
+    static void image(GuiGraphics g, ResourceLocation texture, int x, int y, int u, int v,
+                      int w, int h, int textureW, int textureH) {
+        RenderSystem.enableBlend();
+        g.blit(texture, x, y, u, v, w, h, textureW, textureH);
+        RenderSystem.disableBlend();
+    }
+
+    /** Icono numero "index": barras, estrella, paleta, engranaje, lapiz. */
+    static void icon(GuiGraphics g, int index, int x, int y) {
+        image(g, ICONS, x, y, index * 32, 0, 32, 32, 160, 32);
     }
 }
