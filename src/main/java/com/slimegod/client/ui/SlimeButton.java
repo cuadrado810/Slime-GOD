@@ -24,7 +24,11 @@ class SlimeButton extends Button {
         int x = this.getX();
         int y = this.getY();
         if (this.bare) {
-            UiDraw.icon(g, this.icon, x - 4, y - (hover ? 6 : 4));   // el lapiz sube un poco al pasar el raton
+            g.pose().pushPose();
+            g.pose().translate(x + this.width / 2.0F, y + this.height / 2.0F - (hover ? 1 : 0), 0.0F);
+            g.pose().scale(0.6F, 0.6F, 1.0F);   // tamano del lapiz (el raton encima lo sube un poco)
+            UiDraw.icon(g, this.icon, -16, -16);
+            g.pose().popPose();
             return;
         }
         var font = Minecraft.getInstance().font;
