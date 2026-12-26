@@ -116,7 +116,7 @@ public class SlimeScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        UiDraw.image(g, UiDraw.MENU, this.left, this.top, 0, 0, W, H, W, H);
+        UiDraw.image(g, UiDraw.MENU, this.left - 16, this.top - 16, 0, 0, W + 32, H + 32, W + 32, H + 32);
     }
 
     @Override
@@ -124,8 +124,11 @@ public class SlimeScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
 
         // Miniatura de TU slime (con su color y cara), igual que tu personaje en el inventario.
-        InventoryScreen.renderEntityInInventoryFollowsMouse(g, this.left + 14, this.top + 2, this.left + 100,
-                this.top + 72, 95, 0.0625F, mouseX, mouseY, this.slime);
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 100.0F);   // por delante del panel aunque se incline
+        InventoryScreen.renderEntityInInventoryFollowsMouse(g, this.left + 26, this.top + 14, this.left + 86,
+                this.top + 68, 65, 0.0625F, mouseX, mouseY, this.slime);
+        g.pose().popPose();
 
         if (!this.renaming) {
             Component name = this.slime.hasCustomName() ? this.slime.getCustomName() : text("default_name");

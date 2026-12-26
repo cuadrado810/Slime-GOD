@@ -21,45 +21,46 @@ def solid(size,c): return Image.new('RGBA',size,c)
 def jelly(canvas,m,top,bot,y0,y1,glow=True,border=3):
     s=canvas.size
     if glow:
-        g=grow(m,5).filter(ImageFilter.GaussianBlur(4))
-        paint(canvas,ImageChops.subtract(g,m),solid(s,(90,230,255,200)))
-    paint(canvas,m,grad(s,(130,240,255,255),(75,205,255,255),y0,y1))   # borde
+        g=grow(m,3).filter(ImageFilter.GaussianBlur(3))
+        paint(canvas,ImageChops.subtract(g,m),solid(s,(90,220,255,80)))
+    paint(canvas,m,grad(s,(105,205,240,255),(65,170,230,255),y0,y1))   # borde
     inner=shrink(m,border)
     paint(canvas,inner,grad(s,top,bot,y0,y1))
     rim=ImageChops.subtract(inner,shrink(inner,6).filter(ImageFilter.GaussianBlur(3)))
-    paint(canvas,ImageChops.multiply(rim,inner),solid(s,(90,200,255,170)))   # luz interior
+    paint(canvas,ImageChops.multiply(rim,inner),solid(s,(90,180,245,90)))   # luz interior
 def blob(d,x0,y0,x1,y1,r=8):
-    d.rounded_rectangle([x0,y0,x1,y1],r,fill=255)
-def sq(d,x,y,w,h): d.rounded_rectangle([x,y,x+w-1,y+h-1],2,fill=255)
+    d.rounded_rectangle([x0+P,y0+P,x1+P,y1+P],r,fill=255)
+def sq(d,x,y,w,h,o=None):
+    o=P if o is None else o; d.rounded_rectangle([x+o,y+o,x+o+w-1,y+o+h-1],2,fill=255)
 def spark(im,x,y,r=4):
     d=ImageDraw.Draw(im); c=(150,240,255,255)
     d.rectangle([x-1,y-r,x,y+r],fill=c); d.rectangle([x-r,y-1,x+r-1,y],fill=c)
     d.rectangle([x-1,y-1,x,y],fill=(255,255,255,255))
 
 # ---- fondo 320x200
-S=(320,200); c=Image.new('RGBA',S)
+P=16; S=(320+2*P,200+2*P); c=Image.new('RGBA',S)
 m=mask(S); d=ImageDraw.Draw(m); blob(d,16,52,303,190,12)
 # bultos irregulares del borde
 for x,y,w,h in [(10,66,12,34),(12,112,8,22),(8,150,14,30),(14,178,16,14),(30,186,34,10),(70,188,20,6),(120,188,60,5),(226,187,30,7),(268,182,34,14),(298,160,12,24),(300,110,8,26),(296,68,16,30),(282,49,20,10),(262,50,24,6),(20,49,26,10)]:
     sq(d,x,y,w,h)
-jelly(c,m,(48,128,235,240),(22,70,175,240),50,192)
+jelly(c,m,(40,108,205,240),(22,66,160,240),50+P,192+P)
 n=mask(S); d=ImageDraw.Draw(n); blob(d,72,24,258,62,9); sq(d,254,34,8,18); sq(d,120,22,26,5); sq(d,200,21,34,6)
-jelly(c,n,(36,100,205,255),(16,56,140,255),24,62,glow=False,border=2)
+jelly(c,n,(36,100,205,255),(16,56,140,255),24+P,62+P,glow=False,border=2)
 # gotas
 for x,y,w,h in [(6,40,13,9),(14,50,8,8),(2,58,7,7),(58,10,8,8),(266,30,8,11),(272,45,11,8),(286,38,6,6),(296,52,10,12),(308,66,8,8),(288,40,5,5)]:
-    k=mask(S); sq(ImageDraw.Draw(k),x,y,w,h); jelly(c,k,(120,225,255,255),(60,180,250,255),y,y+h,border=1)
-    ImageDraw.Draw(c).rectangle([x+2,y+2,x+3,y+3],fill=(235,255,255,255))
+    k=mask(S); sq(ImageDraw.Draw(k),x,y,w,h); jelly(c,k,(120,225,255,255),(60,180,250,255),y+P,y+h+P,border=1)
+    ImageDraw.Draw(c).rectangle([x+P+2,y+P+2,x+P+3,y+P+3],fill=(235,255,255,255))
 # reflejos
 d=ImageDraw.Draw(c)
 for r in [(26,57,54,59),(22,62,25,80),(268,57,290,59),(294,62,296,70),(98,28,132,29),(22,182,25,186)]:
-    d.rectangle(r,fill=(210,250,255,230))
-spark(c,92,34,5); spark(c,278,66,3); spark(c,160,66,2)
+    d.rectangle([v+P for v in r],fill=(190,230,250,150))
+spark(c,92+P,34+P,5); spark(c,278+P,66+P,3); spark(c,160+P,66+P,2)
 c.save(OUT+'menu.png')
 
 # ---- botones 132x52 (normal arriba, resaltado abajo)
 b=Image.new('RGBA',(132,104))
 for i,(t,bt) in enumerate([((22,62,150,255),(30,84,190,255)),((40,100,205,255),(60,140,240,255))]):
-    s=(132,52); im=Image.new('RGBA',s); m=mask(s); d=ImageDraw.Draw(m); blob(d,1,1,130,50,8); sq(d,0,14,4,16); sq(d,128,26,4,14)
+    s=(132,52); im=Image.new('RGBA',s); m=mask(s); d=ImageDraw.Draw(m); d.rounded_rectangle([1,1,130,50],8,fill=255); sq(d,0,14,4,16,0); sq(d,128,26,4,14,0)
     jelly(im,m,t,bt,0,52,glow=False,border=2)
     ImageDraw.Draw(im).rectangle([8,5,30,6],fill=(190,245,255,200))
     spark(im,11,13,3); spark(im,120,40,2)
@@ -95,7 +96,7 @@ icon(4,pen,(255,230,90,255),(240,180,30,255),tip)
 ic.save(OUT+'icons.png')
 
 # vista previa
-p=Image.new('RGBA',S,(110,140,170,255)); p.alpha_composite(Image.open(OUT+'menu.png'))
+p=Image.new('RGBA',S,(110,140,170,255)); p.alpha_composite(Image.open(OUT+'menu.png').crop((P,P,P+320,P+200)))
 bt=Image.open(OUT+'button.png'); f=ImageDraw.Draw(p)
 for k,(x,y,t) in enumerate([(24,72,'Estadisticas'),(164,72,'Habilidades'),(24,130,'Personalizacion'),(164,130,'Ajustes')]):
     p.alpha_composite(bt.crop((0,0,132,52)),(x,y)); p.alpha_composite(ic.crop((32*k,0,32*k+32,32)),(x+8,y+10)); f.text((x+43,y+21),t,fill=(220,245,255,255))
