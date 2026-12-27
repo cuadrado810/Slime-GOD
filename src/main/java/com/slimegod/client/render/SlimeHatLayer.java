@@ -58,7 +58,9 @@ public class SlimeHatLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
         poseStack.translate(0.0F, -1.5F, 0.0F);
 
         boolean undyed = PetColors.isDefault(color);
-        this.model.animate(color, true, player.tickCount, player.getId(), SlimeExpression.NEUTRAL, -1.0F,
+        this.model.animate(color, true, player.tickCount, player.getId(),
+                ClientHatState.faceOf(player.getUUID()) >= 0
+                        ? SlimeExpression.values()[ClientHatState.faceOf(player.getUUID())] : SlimeExpression.NEUTRAL, -1.0F,
                 0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
 
         VertexConsumer body = bufferSource.getBuffer(RenderType.entityCutoutNoCull(undyed ? TEXTURE : TEXTURE_DYED));

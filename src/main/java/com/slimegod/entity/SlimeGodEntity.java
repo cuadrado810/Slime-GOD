@@ -41,7 +41,6 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -81,6 +80,14 @@ public class SlimeGodEntity extends TamableAnimal {
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_AFFECTION =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+
+    /** Color del nucleo (-1 = morado original) y cara fija (-1 = automatica). */
+    private static final EntityDataAccessor<Integer> DATA_CORE =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_FACE =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    /** Solo cliente: {color, nucleo, cara} que se estan probando en la pantalla de personalizacion. */
+    private int[] preview;
 
     /** Velocidades segun el hambre (PROVISIONAL: "con hambre es menos activo"). */
     private static final double SPEED_NORMAL = 0.30D;
@@ -137,13 +144,35 @@ public class SlimeGodEntity extends TamableAnimal {
         super.defineSynchedData(builder);
         builder.define(DATA_COLOR, PetColors.DEFAULT_COLOR);
         builder.define(DATA_EXPRESSION, 0);
+        builder.define(DATA_CORE, -1);
+        builder.define(DATA_FACE, -1);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
     }
 
     public int getColor() {
-        return this.entityData.get(DATA_COLOR);
+        return this.preview != null ? this.preview[0] : this.entityData.get(DATA_COLOR);
+    }
+
+    public int getCoreColor() {
+        return this.preview != null ? this.preview[1] : this.entityData.get(DATA_CORE);
+    }
+
+    public int getFace() {
+        return this.preview != null ? this.preview[2] : this.entityData.get(DATA_FACE);
+    }
+
+    public void setCoreColor(int rgb) {
+        this.entityData.set(DATA_CORE, rgb < 0 ? -1 : rgb & 0xFFFFFF);
+    }
+
+    public void setFace(int face) {
+        this.entityData.set(DATA_FACE, face >= 0 && face < SlimeExpression.values().length ? face : -1);
+    }
+
+    public void setPreview(int[] values) {
+        this.preview = values;
     }
 
     /** true si el slime no ha sido teñido (usa su aspecto original en color). */
@@ -158,7 +187,8 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Expresion que muestra el slime (la decide el servidor segun sus necesidades y reacciones). */
     public SlimeExpression getExpression() {
         SlimeExpression[] all = SlimeExpression.values();
-        int index = this.entityData.get(DATA_EXPRESSION);
+        int face = this.getFace();
+        int index = face >= 0 ? face : this.entityData.get(DATA_EXPRESSION);
         return index >= 0 && index < all.length ? all[index] : SlimeExpression.NEUTRAL;
     }
 
@@ -185,6 +215,8 @@ public class SlimeGodEntity extends TamableAnimal {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("SlimeColor", this.getColor());
+        tag.putInt("SlimeCore", this.entityData.get(DATA_CORE));
+        tag.putInt("SlimeFace", this.entityData.get(DATA_FACE));
         this.needs.save(tag);
         tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
@@ -195,6 +227,12 @@ public class SlimeGodEntity extends TamableAnimal {
         if (tag.contains("SlimeColor")) {
             this.setColor(tag.getInt("SlimeColor"));
         }
+        if (tag.contains("SlimeCore")) {
+            this.setCoreColor(tag.getInt("SlimeCore"));
+        }
+        if (tag.contains("SlimeFace")) {
+            this.setFace(tag.getInt("SlimeFace"));
+        }
         this.needs.load(tag);
         if (tag.contains("DefeatStart")) {
             this.entityData.set(DATA_DEFEAT_START, tag.getLong("DefeatStart"));
@@ -202,7 +240,7 @@ public class SlimeGodEntity extends TamableAnimal {
     }
 
     // ------------------------------------------------------------------
-    // Interaccion: tintes y cubo de agua
+    // Interaccion: gorro, interfaz y comida
     // ------------------------------------------------------------------
 
     @Override
@@ -262,41 +300,6 @@ public class SlimeGodEntity extends TamableAnimal {
                             this.getX(), this.getY() + 0.3D, this.getZ(), 6, 0.25D, 0.2D, 0.25D, 0.02D);
                 }
                 this.playSound(SoundEvents.GENERIC_EAT, 0.8F, 1.2F);
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
-        }
-
-        // Cubo de agua: lava el tinte y devuelve el slime a su color base.
-        if (stack.is(Items.WATER_BUCKET) && this.isOwnedBy(player)) {
-            if (this.isUndyed()) {
-                return InteractionResult.PASS;
-            }
-            if (!this.level().isClientSide) {
-                this.setColor(PetColors.DEFAULT_COLOR);
-                if (this.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.SPLASH,
-                            this.getX(), this.getY() + 0.3D, this.getZ(), 20, 0.3D, 0.2D, 0.3D, 0.05D);
-                }
-                this.playSound(SoundEvents.BUCKET_EMPTY, 0.6F, 1.3F);
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
-        }
-
-        if (stack.getItem() instanceof DyeItem dye && this.isOwnedBy(player)) {
-            int newColor = PetColors.rgb(dye.getDyeColor());
-            if (newColor == this.getColor()) {
-                return InteractionResult.PASS;
-            }
-            if (!this.level().isClientSide) {
-                this.setColor(newColor);
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                if (this.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER,
-                            this.getX(), this.getY() + 0.3D, this.getZ(), 8, 0.25D, 0.2D, 0.25D, 0.02D);
-                }
-                this.playSound(SoundEvents.SLIME_SQUISH, 0.8F, 1.3F);
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }

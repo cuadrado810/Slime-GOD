@@ -223,6 +223,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         } else {
             SwarmSim.reset(entity);
         }
+        this.core.skipDraw = entity.getCoreColor() >= 0;   // con color propio lo dibuja SlimeGodCoreLayer
         this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
                 defeat, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
     }
@@ -407,6 +408,17 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 parts[i].visible = false;
             }
         }
+    }
+
+    /** Dibuja solo el nucleo, tenido (textura gris). */
+    public void renderCore(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
+        boolean skip = this.core.skipDraw;
+        this.core.skipDraw = false;
+        poseStack.pushPose();
+        this.body.translateAndRotate(poseStack);
+        this.core.render(poseStack, buffer, packedLight, packedOverlay, color);
+        poseStack.popPose();
+        this.core.skipDraw = skip;
     }
 
     public void setTintEnabled(boolean enabled) {

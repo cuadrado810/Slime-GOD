@@ -26,5 +26,18 @@
   "gui.slimegod.health": "Health",
   "gui.slimegod.hunger": "Hunger",
   "gui.slimegod.affection": "Affection",
-  "gui.slimegod.default_name": "Slime"
+  "gui.slimegod.default_name": "Slime",
+  "gui.slimegod.color_slime": "Slime color",
+  "gui.slimegod.color_core": "Core color",
+  "gui.slimegod.reset": "Default",
+  "gui.slimegod.save": "Save",
+  "gui.slimegod.face": "Face",
+  "gui.slimegod.face.auto": "Automatic",
+  "gui.slimegod.face.0": "Normal",
+  "gui.slimegod.face.1": "Happy",
+  "gui.slimegod.face.2": "Blushing",
+  "gui.slimegod.face.3": "Sleeping",
+  "gui.slimegod.face.4": "Angry",
+  "gui.slimegod.core_hint": "The core shows when defeated",
+  "gui.slimegod.saved": "Saved!"
 }

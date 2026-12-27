@@ -102,3 +102,17 @@ for k,(x,y,t) in enumerate([(24,72,'Estadisticas'),(164,72,'Habilidades'),(24,13
     p.alpha_composite(bt.crop((0,0,132,52)),(x,y)); p.alpha_composite(ic.crop((32*k,0,32*k+32,32)),(x+8,y+10)); f.text((x+43,y+21),t,fill=(220,245,255,255))
 p.alpha_composite(ic.crop((128,0,160,32)).resize((24,24),0),(228,31))
 p.resize((960,600),0).save('/tmp/prev.png')
+
+# ---- fondo de la pantalla de personalizacion (mismo tamano que menu.png)
+c=Image.new('RGBA',S)
+m=mask(S); d=ImageDraw.Draw(m); blob(d,8,16,311,195,12)
+for x,y,w,h in [(3,30,10,44),(4,100,8,40),(2,160,10,28),(20,192,40,7),(120,193,70,5),(250,192,48,7),(307,150,9,34),(308,60,8,46),(270,12,34,8),(16,11,30,8)]: sq(d,x,y,w,h)
+jelly(c,m,(48,118,215,245),(30,90,190,245),16+P,195+P)
+def box(x0,y0,x1,y1,top=(24,58,130,255),bot=(18,46,112,255),b=2):
+    k=mask(S); blob(ImageDraw.Draw(k),x0,y0,x1,y1,5); jelly(c,k,top,bot,y0+P,y1+P,glow=False,border=b)
+box(82,3,237,27,(34,96,195,255),(18,58,140,255))   # titulo
+box(15,31,141,137); box(145,46,305,137); box(15,140,305,190)
+d=ImageDraw.Draw(c)
+d.ellipse([34+P,112+P,122+P,128+P],fill=(48,104,190,255))
+for x,y in [(30,52),(126,56)]: spark(c,x+P,y+P,5)
+c.save(OUT+'custom.png')

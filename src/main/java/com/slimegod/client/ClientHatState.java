@@ -11,9 +11,12 @@ import java.util.UUID;
 public final class ClientHatState {
     private static final Map<UUID, Integer> WEARING = new HashMap<>();
 
+    private static final Map<UUID, Integer> FACES = new HashMap<>();
+
     private ClientHatState() {}
 
-    public static void set(UUID player, boolean worn, int color) {
+    public static void set(UUID player, boolean worn, int color, int face) {
+        FACES.put(player, face);
         if (worn) {
             WEARING.put(player, color);
         } else {
@@ -31,7 +34,13 @@ public final class ClientHatState {
         return color == null ? -1 : color;
     }
 
+    /** Cara fija del slime-gorro, o -1 si es automatica. */
+    public static int faceOf(UUID player) {
+        return FACES.getOrDefault(player, -1);
+    }
+
     public static void clear() {
         WEARING.clear();
+        FACES.clear();
     }
 }

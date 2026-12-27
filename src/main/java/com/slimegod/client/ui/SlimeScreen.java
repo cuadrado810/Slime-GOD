@@ -24,7 +24,7 @@ public class SlimeScreen extends Screen {
     private int left;
     private int top;
 
-    private SlimeScreen(SlimeGodEntity slime) {
+    SlimeScreen(SlimeGodEntity slime) {
         super(Component.literal("SLIME GOD"));
         this.slime = slime;
     }
@@ -72,7 +72,13 @@ public class SlimeScreen extends Screen {
 
     private void menuButton(int column, int row, String key, int icon, Page target) {
         this.addRenderableWidget(new SlimeButton(this.left + 24 + column * 140, this.top + 72 + row * 58,
-                132, 52, text(key), icon, false, b -> this.show(target)));
+                132, 52, text(key), icon, false, b -> {
+            if (target == Page.CUSTOM) {
+                this.minecraft.setScreen(new CustomizeScreen(this.slime));
+            } else {
+                this.show(target);
+            }
+        }));
     }
 
     private void show(Page target) {

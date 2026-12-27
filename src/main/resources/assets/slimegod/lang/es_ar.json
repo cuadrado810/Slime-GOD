@@ -26,5 +26,18 @@
   "gui.slimegod.health": "Vida",
   "gui.slimegod.hunger": "Hambre",
   "gui.slimegod.affection": "Afecto",
-  "gui.slimegod.default_name": "Slime"
+  "gui.slimegod.default_name": "Slime",
+  "gui.slimegod.color_slime": "Color del slime",
+  "gui.slimegod.color_core": "Color del núcleo",
+  "gui.slimegod.reset": "Predeterminado",
+  "gui.slimegod.save": "Guardar",
+  "gui.slimegod.face": "Cara",
+  "gui.slimegod.face.auto": "Automática",
+  "gui.slimegod.face.0": "Normal",
+  "gui.slimegod.face.1": "Feliz",
+  "gui.slimegod.face.2": "Sonrojado",
+  "gui.slimegod.face.3": "Dormido",
+  "gui.slimegod.face.4": "Enfadado",
+  "gui.slimegod.core_hint": "El núcleo se ve al ser derrotado",
+  "gui.slimegod.saved": "¡Guardado!"
 }

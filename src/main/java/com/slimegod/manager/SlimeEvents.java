@@ -50,7 +50,8 @@ public class SlimeEvents {
             SlimeGodSavedData.Record record = SlimeGodSavedData.of(player.server).get(player.getUUID());
             boolean worn = record != null && record.mode == SlimeGodSavedData.Mode.HAT;
             int color = worn ? SlimeManager.hatColor(record) : PetColors.DEFAULT_COLOR;
-            PacketDistributor.sendToPlayer(player, new HatSyncPayload(player.getUUID(), worn, color));
+            PacketDistributor.sendToPlayer(player, new HatSyncPayload(player.getUUID(), worn, color,
+                    worn ? SlimeManager.hatFace(record) : -1));
         }
     }
 
@@ -61,7 +62,8 @@ public class SlimeEvents {
             SlimeGodSavedData.Record record = SlimeGodSavedData.of(target.server).get(target.getUUID());
             if (record != null && record.mode == SlimeGodSavedData.Mode.HAT) {
                 PacketDistributor.sendToPlayer(viewer,
-                        new HatSyncPayload(target.getUUID(), true, SlimeManager.hatColor(record)));
+                        new HatSyncPayload(target.getUUID(), true, SlimeManager.hatColor(record),
+                                SlimeManager.hatFace(record)));
             }
         }
     }

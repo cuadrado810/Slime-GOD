@@ -18,6 +18,7 @@ public class SlimeGodRenderer extends MobRenderer<SlimeGodEntity, SlimeGodModel>
     public SlimeGodRenderer(EntityRendererProvider.Context context) {
         super(context, new SlimeGodModel(context.bakeLayer(SlimeGodModel.LAYER_LOCATION)), 0.4F);
         this.addLayer(new SlimeGodHighlightLayer(this));
+        this.addLayer(new SlimeGodCoreLayer(this));
     }
 
     /** Derrotado no tiene sombra (solo cubitos en el suelo y el nucleo flotando). */

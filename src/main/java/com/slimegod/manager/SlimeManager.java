@@ -157,7 +157,7 @@ public final class SlimeManager {
         slime.playSound(SoundEvents.SLIME_SQUISH_SMALL, 0.8F, 1.2F);
         slime.dropCarriedBall();
         slime.discard();
-        syncHat(player, true, colorOf(snapshot));
+        syncHat(player, true, colorOf(snapshot), faceOf(snapshot));
         player.displayClientMessage(Component.translatable("message.slimegod.hat.on"), true);
     }
 
@@ -166,14 +166,14 @@ public final class SlimeManager {
         SlimeGodSavedData data = SlimeGodSavedData.of(player.server);
         SlimeGodSavedData.Record record = data.get(player.getUUID());
         if (record == null || record.mode != SlimeGodSavedData.Mode.HAT) {
-            syncHat(player, false, PetColors.DEFAULT_COLOR);   // por si el cliente estaba desincronizado
+            syncHat(player, false, PetColors.DEFAULT_COLOR, -1);   // por si el cliente estaba desincronizado
             return;
         }
         if (!spawnNear(player, record.snapshot, data)) {
             player.displayClientMessage(Component.translatable("message.slimegod.summon.failed"), true);
             return; // se queda en la cabeza
         }
-        syncHat(player, false, PetColors.DEFAULT_COLOR);
+        syncHat(player, false, PetColors.DEFAULT_COLOR, -1);
         splash(player);
     }
 
@@ -204,7 +204,7 @@ public final class SlimeManager {
         data.setStored(player.getUUID(), snapshot);
         SlimeGodMod.LOGGER.info("[SLIME GOD] {} murio: su slime vuelve al orbe.", player.getGameProfile().getName());
         if (wasHat) {
-            syncHat(player, false, PetColors.DEFAULT_COLOR);
+            syncHat(player, false, PetColors.DEFAULT_COLOR, -1);
         }
     }
 
@@ -456,6 +456,10 @@ public final class SlimeManager {
         if (snapshot != null && snapshot.contains("SlimeColor")) {
             fresh.setColor(snapshot.getInt("SlimeColor"));
         }
+        if (snapshot != null && snapshot.contains("SlimeCore")) {
+            fresh.setCoreColor(snapshot.getInt("SlimeCore"));
+            fresh.setFace(snapshot.getInt("SlimeFace"));
+        }
         if (place(player, level, fresh, spot, data, snapshot)) {
             return true;
         }
@@ -508,14 +512,22 @@ public final class SlimeManager {
         return snapshot != null && snapshot.contains("SlimeColor") ? snapshot.getInt("SlimeColor") : PetColors.DEFAULT_COLOR;
     }
 
+    private static int faceOf(CompoundTag snapshot) {
+        return snapshot != null && snapshot.contains("SlimeFace") ? snapshot.getInt("SlimeFace") : -1;
+    }
+
+    public static int hatFace(SlimeGodSavedData.Record record) {
+        return faceOf(record.snapshot);
+    }
+
     /** Color con el que se dibuja el gorro de un jugador que lo lleva puesto. */
     public static int hatColor(SlimeGodSavedData.Record record) {
         return colorOf(record.snapshot);
     }
 
     /** Avisa a los clientes (el propio jugador y los que lo ven) de si lleva el slime en la cabeza. */
-    public static void syncHat(ServerPlayer player, boolean worn, int color) {
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new HatSyncPayload(player.getUUID(), worn, color));
+    public static void syncHat(ServerPlayer player, boolean worn, int color, int face) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new HatSyncPayload(player.getUUID(), worn, color, face));
     }
 
     private static void splash(ServerPlayer player) {

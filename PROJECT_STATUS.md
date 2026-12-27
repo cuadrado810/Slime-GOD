@@ -99,3 +99,8 @@ Fuera de Java: `tools/generar_texturas.py` (genera atlas y `SwarmData`; bloques 
 - Nota: el slime ya perdía vida por golpe antes (20 puntos); "cualquier daño lo derrota" en §3 significa cualquier tipo de daño.
 
 Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, transformaciones), **Fase 6** (animaciones), hombros, núcleo/silbato.
+
+## 8. Personalización (entregada, SIN PROBAR)
+- `client/ui/CustomizeScreen` (según `interfaz_personalizacion.png`): color del slime y del núcleo (cuadro de tonos + barra), 5 caras fijas + automática, Predeterminado y Guardar, con vista previa.
+- Los tintes y el cubo de agua ya **no** cambian el color (decisión del usuario).
+- El núcleo solo se ve al ser derrotado (`SlimeGodCoreLayer` + `slime_god_core.png`).
