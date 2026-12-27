@@ -138,6 +138,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     private SwarmSim sim;
     private double simEntityY;
 
+    /** Temblor fuerte de la asimilacion (0 a 1). */
+    private float shake;
+
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
     /** Si es false, se dibuja sin tinte (lo usa la capa de brillos). */
@@ -223,6 +226,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         } else {
             SwarmSim.reset(entity);
         }
+        this.shake = entity.getVibration(ageInTicks - entity.tickCount);
         this.core.skipDraw = entity.getCoreColor() >= 0;   // con color propio lo dibuja SlimeGodCoreLayer
         this.animate(entity.getColor(), false, entity.tickCount, entity.getId(), entity.getExpression(),
                 defeat, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
@@ -323,6 +327,14 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     part.zRot = RZ[i] * smooth;
                     part.yRot = RY[i];
                 }
+            }
+
+            if (this.shake > 0.0F) {
+                // Cada cubito vibra fuerte y a su ritmo.
+                x += Mth.sin(ageInTicks * 2.9F + PHASE[i] * 7.0F) * 0.5F * this.shake;
+                float jump = Mth.sin(ageInTicks * 3.7F + PHASE[i] * 13.0F) * 0.45F * this.shake;
+                y += Y[i] < 1.0F ? Math.abs(jump) : jump;
+                z += Mth.cos(ageInTicks * 3.3F + PHASE[i] * 5.0F) * 0.5F * this.shake;
             }
 
             part.x = x;
@@ -450,6 +462,25 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         }
         poseStack.popPose();
         this.setFaceSkipped(true);
+    }
+
+    /** Color con el que se tinen las piezas (blanco si usa el color original). */
+    public static int tintFor(int color) {
+        return PetColors.isDefault(color) ? 0xFFFFFFFF : (0xFF000000 | lighten(color, 0.22F));
+    }
+
+    /** Cubitos sueltos, con los colores del cuerpo, para el "brazo" que coge el arma. */
+    public static ModelPart[] createStrandParts() {
+        ModelPart[] parts = new ModelPart[8];
+        for (int i = 0; i < parts.length; i++) {
+            int block = FIRST_VOXEL_BLOCK + i * COUNT / parts.length;
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild("c", CubeListBuilder.create()
+                    .texOffs((block % ATLAS_COLS) * BLOCK_W, (block / ATLAS_COLS) * BLOCK_H)
+                    .addBox(-0.5F, -0.5F, -0.5F, 1.0F, 1.0F, 1.0F), PartPose.ZERO);
+            parts[i] = LayerDefinition.create(mesh, TEX_W, TEX_H).bakeRoot();
+        }
+        return parts;
     }
 
     public void setTintEnabled(boolean enabled) {

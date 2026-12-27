@@ -4,6 +4,7 @@ import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.network.LearnSkillPayload;
 import com.slimegod.skill.SlimeSkill;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -33,7 +34,8 @@ public class SkillsScreen extends Screen {
     private final SlimeSkill skill = SlimeSkill.SWORD_ASSIMILATION;
     private boolean open;
     /** 0 = ficha escondida, 1 = desplegada. */
-    private float slide, previousSlide;
+    private float slideFrom;
+    private long slideStart, holdStart;
     private int scroll, maxScroll;
     private boolean holding;
     private int holdTicks;
@@ -69,21 +71,30 @@ public class SkillsScreen extends Screen {
         return 288 - (int) ((PANEL_W + 2) * p);
     }
 
+    /** Posicion de la ficha ahora mismo (0 a 1), con arranque y frenada suaves. */
+    private float slide() {
+        float t = Mth.clamp((Util.getMillis() - this.slideStart) / 260.0F, 0.0F, 1.0F);
+        float eased = t * t * (3.0F - 2.0F * t);
+        return this.slideFrom + ((this.open ? 1.0F : 0.0F) - this.slideFrom) * eased;
+    }
+
     private boolean overNode(double mouseX, double mouseY) {
-        int cx = this.left + 16 + this.treeWidth(this.slide) / 2;
+        int cx = this.left + 16 + this.treeWidth(this.slide()) / 2;
         return Math.abs(mouseX - cx) <= 18 && Math.abs(mouseY - (this.top + 111)) <= 18;
     }
 
     private boolean overButton(double mouseX, double mouseY) {
         double x = mouseX - this.left;
         double y = mouseY - this.top;
-        return this.slide >= 1.0F && x >= 162 && x < 296 && y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H;
+        return this.slide() >= 0.999F && x >= 162 && x < 296 && y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             if (this.overNode(mouseX, mouseY)) {
+                this.slideFrom = this.slide();
+                this.slideStart = Util.getMillis();
                 this.open = !this.open;
                 this.scroll = 0;
                 this.play(SoundEvents.SLIME_SQUISH_SMALL, 1.4F);
@@ -91,6 +102,7 @@ public class SkillsScreen extends Screen {
             }
             if (this.overButton(mouseX, mouseY) && !this.learned()) {
                 this.holding = true;
+                this.holdStart = Util.getMillis();
                 return true;
             }
         }
@@ -131,8 +143,6 @@ public class SkillsScreen extends Screen {
 
     @Override
     public void tick() {
-        this.previousSlide = this.slide;
-        this.slide = Mth.clamp(this.slide + (this.open ? 0.2F : -0.2F), 0.0F, 1.0F);
         if (this.celebrate > 0) {
             this.celebrate--;
         }
@@ -140,7 +150,8 @@ public class SkillsScreen extends Screen {
             if (this.holdTicks % 10 == 0) {
                 this.play(SoundEvents.SLIME_SQUISH_SMALL, 0.8F + this.holdTicks / 60.0F);
             }
-            if (++this.holdTicks >= HOLD_TICKS) {
+            this.holdTicks++;
+            if (Util.getMillis() - this.holdStart >= HOLD_TICKS * 50L) {
                 PacketDistributor.sendToServer(new LearnSkillPayload(this.slime.getId(), this.skill.ordinal()));
                 this.requested = true;
                 this.celebrate = 30;
@@ -167,7 +178,7 @@ public class SkillsScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
-        float p = Mth.lerp(partialTick, this.previousSlide, this.slide);
+        float p = this.slide();
         g.drawCenteredString(this.font, this.title, this.left + 160, this.top + 11, 0xFFFFFFFF);
 
         // Arbol: de momento una sola habilidad en el centro.
@@ -185,7 +196,11 @@ public class SkillsScreen extends Screen {
 
         if (p > 0.0F) {
             g.enableScissor(this.left + 16, this.top + 32, this.left + 304, this.top + 190);
-            this.renderSheet(g, this.left + 154 + (int) ((1.0F - p) * (PANEL_W + 4)), partialTick);
+            float exact = this.left + 154 + (1.0F - p) * (PANEL_W + 4);
+            g.pose().pushPose();
+            g.pose().translate(exact - (int) exact, 0.0F, 0.0F);   // parte decimal: se mueve pixel a pixel
+            this.renderSheet(g, (int) exact, partialTick);
+            g.pose().popPose();
             g.disableScissor();
         }
     }
@@ -232,7 +247,7 @@ public class SkillsScreen extends Screen {
     /** Boton que se llena mientras se mantiene pulsado, tiembla y suelta chispas. */
     private void renderLearnButton(GuiGraphics g, int x, int y, float partialTick) {
         int w = PANEL_W - 16;
-        float progress = this.holding ? Math.min(1.0F, (this.holdTicks + partialTick) / HOLD_TICKS) : 0.0F;
+        float progress = this.holding ? Math.min(1.0F, (Util.getMillis() - this.holdStart) / (HOLD_TICKS * 50.0F)) : 0.0F;
         int shake = this.holding && progress > 0.5F ? (this.holdTicks % 2 == 0 ? 1 : -1) : 0;
         x += shake;
         boolean learned = this.learned();

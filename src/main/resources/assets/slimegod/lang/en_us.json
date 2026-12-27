@@ -48,5 +48,11 @@
   "gui.slimegod.skill.none": "None",
   "gui.slimegod.skill.learn": "Learn",
   "gui.slimegod.skill.hold": "Keep holding...",
-  "gui.slimegod.skill.learned": "Learned!"
+  "gui.slimegod.skill.learned": "Learned!",
+  "gui.slimegod.assim.title": "Assimilation",
+  "gui.slimegod.assim.cancel": "Cancel assimilation",
+  "gui.slimegod.assim.what": "What will you assimilate?",
+  "gui.slimegod.assim.weapons": "Weapons",
+  "gui.slimegod.assim.locked": "Skill required",
+  "gui.slimegod.assim.give": "Right-click it with a weapon (10 s)"
 }

@@ -1,5 +1,22 @@
 package com.slimegod.entity;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
 import com.slimegod.manager.SlimeManager;
@@ -90,6 +107,20 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Habilidades aprendidas: un bit por cada SlimeSkill. */
     private static final EntityDataAccessor<Integer> DATA_SKILLS =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    // ---- Asimilacion: fase, momento en que empezo la fase y arma que se esta tragando (para animar) ----
+    public static final int ASSIM_NONE = 0, ASSIM_WAITING = 1, ASSIM_PULLING = 2, ASSIM_CALMING = 3;
+    public static final int ASSIM_WAIT_TICKS = 200, ASSIM_PULL_TICKS = 24, ASSIM_CALM_TICKS = 20;
+    private static final EntityDataAccessor<Integer> DATA_ASSIM =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> DATA_ASSIM_START =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<ItemStack> DATA_ASSIM_ITEM =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.ITEM_STACK);
+    private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
+            ResourceLocation.fromNamespaceAndPath("c", "tools/melee_weapon"));
+    /** Momento del juego a partir del cual puede volver a golpear. */
+    private long nextAttackTime;
+
     /** Solo cliente: {color, nucleo, cara} que se estan probando en la pantalla de personalizacion. */
     private int[] preview;
 
@@ -113,6 +144,7 @@ public class SlimeGodEntity extends TamableAnimal {
     public SlimeGodEntity(EntityType<? extends SlimeGodEntity> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
+        this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);   // el arma asimilada nunca se cae sola
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -121,7 +153,10 @@ public class SlimeGodEntity extends TamableAnimal {
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
                 .add(Attributes.FOLLOW_RANGE, 32.0D)
                 // Sube escalones de 1 bloque deslizandose, sin saltar.
-                .add(Attributes.STEP_HEIGHT, 1.0D);
+                .add(Attributes.STEP_HEIGHT, 1.0D)
+                // Sin arma pega flojo; con arma asimilada se suman el dano y la velocidad del arma.
+                .add(Attributes.ATTACK_DAMAGE, 1.0D)
+                .add(Attributes.ATTACK_SPEED, 4.0D);
     }
 
     // ------------------------------------------------------------------
@@ -132,7 +167,27 @@ public class SlimeGodEntity extends TamableAnimal {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         // Igual que un lobo: te sigue y, si te alejas mucho (12+ bloques), se teletransporta a ti.
+        this.goalSelector.addGoal(1, new FightGoal());
         this.goalSelector.addGoal(1, new FetchBallGoal(this));
+        // Pelea como un perro: ataca lo que ataca su dueno, lo que ataca a su dueno y lo que le pega a el.
+        this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return SlimeGodEntity.this.canFight() && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return SlimeGodEntity.this.canFight() && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(3, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return SlimeGodEntity.this.canFight() && super.canUse();
+            }
+        });
         this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.3D, 5.0F, 2.0F));
         this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.6D));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -151,6 +206,9 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_CORE, -1);
         builder.define(DATA_FACE, -1);
         builder.define(DATA_SKILLS, 0);
+        builder.define(DATA_ASSIM, ASSIM_NONE);
+        builder.define(DATA_ASSIM_START, 0L);
+        builder.define(DATA_ASSIM_ITEM, ItemStack.EMPTY);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -252,6 +310,7 @@ public class SlimeGodEntity extends TamableAnimal {
             this.setFace(tag.getInt("SlimeFace"));
         }
         this.setSkills(tag.getInt("SlimeSkills"));
+        this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         this.needs.load(tag);
         if (tag.contains("DefeatStart")) {
             this.entityData.set(DATA_DEFEAT_START, tag.getLong("DefeatStart"));
@@ -273,6 +332,14 @@ public class SlimeGodEntity extends TamableAnimal {
                         - (this.level().getGameTime() - this.entityData.get(DATA_DEFEAT_START));
                 player.displayClientMessage(Component.translatable("message.slimegod.core.remaining",
                         Math.max(1L, (remaining + 19L) / 20L)), true);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        // Modo asimilacion: clic derecho del dueno con un arma cuerpo a cuerpo.
+        if (this.getAssimPhase() == ASSIM_WAITING && this.isOwnedBy(player) && isMeleeWeapon(stack)) {
+            if (!this.level().isClientSide) {
+                this.assimilate(player, stack);
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
@@ -350,6 +417,13 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     public void tick() {
         super.tick();
+
+        if (!this.level().isClientSide) {
+            if (!this.isTame() && this.getOwnerUUID() != null) {
+                this.setTame(true, false);   // los objetivos "de lobo" exigen que este domesticado
+            }
+            this.tickAssimilation();
+        }
 
         // Servidor: cada segundo comprueba que sea EL slime activo de su dueno (si no, es un duplicado
         // antiguo que se autodestruye) y cada 5 s guarda una copia de su estado.
@@ -512,6 +586,8 @@ public class SlimeGodEntity extends TamableAnimal {
 
     private void startDefeat() {
         this.dropCarriedBall();
+        this.setAssimPhase(ASSIM_NONE);
+        this.setTarget(null);
         this.frozenYaw = this.yBodyRot;
         this.yawFrozen = true;
         this.setHealth(this.getMaxHealth());
@@ -552,7 +628,193 @@ public class SlimeGodEntity extends TamableAnimal {
     @Override
     public AABB getBoundingBoxForCulling() {
         AABB box = super.getBoundingBoxForCulling();
+        if (this.getAssimPhase() == ASSIM_PULLING) {
+            return box.inflate(5.0D);
+        }
         return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(1.6D) : box;
+    }
+
+    // ------------------------------------------------------------------
+    // Combate
+    // ------------------------------------------------------------------
+
+    /** Sabe pelear (tiene la habilidad) y esta en condiciones de hacerlo. */
+    public boolean canFight() {
+        return this.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && !this.isDefeated()
+                && this.getAssimPhase() == ASSIM_NONE;
+    }
+
+    /** Como el lobo: no ataca creepers ni ghasts, ni a las mascotas de su dueno. */
+    @Override
+    public boolean wantsToAttack(LivingEntity target, LivingEntity owner) {
+        if (target instanceof Creeper || target instanceof Ghast || target instanceof ArmorStand) {
+            return false;
+        }
+        if (target instanceof TamableAnimal pet && pet.getOwner() == owner) {
+            return false;
+        }
+        return !(target instanceof Player other && owner instanceof Player self && !self.canHarmPlayer(other));
+    }
+
+    /** Derrotado, los monstruos dejan de verlo como objetivo. */
+    @Override
+    public boolean canBeSeenAsEnemy() {
+        return !this.isDefeated() && super.canBeSeenAsEnemy();
+    }
+
+    /**
+     * Golpea con el arma asimilada: el juego ya aplica su dano y encantamientos (esta en su mano).
+     * Se avisa al arma del golpe (efectos de armas de otros mods) sin gastarle durabilidad.
+     */
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        ItemStack weapon = this.getMainHandItem();
+        if (target instanceof LivingEntity living && this.getOwner() instanceof Player owner) {
+            living.setLastHurtByPlayer(owner);   // botin y experiencia como si lo golpearas tu
+        }
+        boolean hit = super.doHurtTarget(target);
+        if (hit && !weapon.isEmpty() && target instanceof LivingEntity living) {
+            weapon.getItem().hurtEnemy(weapon, living, this);
+        }
+        return hit;
+    }
+
+    /** Persigue y golpea, con la cadencia que marca el arma. */
+    private class FightGoal extends MeleeAttackGoal {
+        FightGoal() {
+            super(SlimeGodEntity.this, 1.3D, true);
+        }
+
+        @Override
+        public boolean canUse() {
+            return SlimeGodEntity.this.canFight() && super.canUse();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return SlimeGodEntity.this.canFight() && super.canContinueToUse();
+        }
+
+        @Override
+        protected void checkAndPerformAttack(LivingEntity target) {
+            SlimeGodEntity slime = SlimeGodEntity.this;
+            long now = slime.level().getGameTime();
+            if (now >= slime.nextAttackTime && slime.isWithinMeleeAttackRange(target)
+                    && slime.getSensing().hasLineOfSight(target)) {
+                int cooldown = slime.getMainHandItem().isEmpty() ? 20
+                        : (int) Math.ceil(20.0D / Math.max(0.1D, slime.getAttributeValue(Attributes.ATTACK_SPEED)));
+                slime.nextAttackTime = now + cooldown;
+                slime.swing(InteractionHand.MAIN_HAND);
+                slime.doHurtTarget(target);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Asimilacion
+    // ------------------------------------------------------------------
+
+    public static boolean isMeleeWeapon(ItemStack stack) {
+        return !stack.isEmpty() && (stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem
+                || stack.getItem() instanceof MaceItem || stack.getItem() instanceof TridentItem
+                || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(MELEE_WEAPONS));
+    }
+
+    public int getAssimPhase() {
+        return this.entityData.get(DATA_ASSIM);
+    }
+
+    public ItemStack getAssimItem() {
+        return this.entityData.get(DATA_ASSIM_ITEM);
+    }
+
+    /** Ticks (con decimales) desde que empezo la fase actual. */
+    public float getAssimElapsed(float partialTicks) {
+        return Math.max(0.0F, this.level().getGameTime() - this.entityData.get(DATA_ASSIM_START) + partialTicks);
+    }
+
+    /** Fuerza del temblor de los cubitos: 0 = nada, 1 = a tope. */
+    public float getVibration(float partialTicks) {
+        float elapsed = this.getAssimElapsed(partialTicks);
+        return switch (this.getAssimPhase()) {
+            case ASSIM_WAITING -> Math.min(1.0F, elapsed / 8.0F);
+            case ASSIM_PULLING -> 1.0F;
+            case ASSIM_CALMING -> Math.max(0.0F, 1.0F - elapsed / ASSIM_CALM_TICKS);
+            default -> 0.0F;
+        };
+    }
+
+    private void setAssimPhase(int phase) {
+        this.entityData.set(DATA_ASSIM_START, this.level().getGameTime());
+        this.entityData.set(DATA_ASSIM, phase);
+    }
+
+    /** Boton de la interfaz: empezar (true) o cancelar (false). */
+    public void toggleAssimilation(boolean start) {
+        if (start && this.canFight()) {
+            this.dropCarriedBall();
+            this.setTarget(null);
+            this.getNavigation().stop();
+            this.setAssimPhase(ASSIM_WAITING);
+        } else if (!start && this.getAssimPhase() == ASSIM_WAITING) {
+            this.setAssimPhase(ASSIM_CALMING);
+        }
+    }
+
+    /** Se queda el arma. Si ya tenia una, se la devuelve al dueno para que no se pierda. */
+    private void assimilate(Player player, ItemStack stack) {
+        ItemStack weapon = stack.copyWithCount(1);
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        this.returnWeapon(player);
+        this.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+        this.entityData.set(DATA_ASSIM_ITEM, weapon.copy());
+        this.setAssimPhase(ASSIM_PULLING);
+        this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 0.7F);
+        SlimeManager.saveSnapshot(this);
+    }
+
+    private void returnWeapon(Player player) {
+        ItemStack old = this.getMainHandItem().copy();
+        if (old.isEmpty()) {
+            return;
+        }
+        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        if (!player.addItem(old) && !old.isEmpty()) {
+            player.drop(old, false);
+        }
+    }
+
+    /** Comando: olvida las habilidades y devuelve el arma. */
+    public void resetSkills(Player owner) {
+        this.setAssimPhase(ASSIM_NONE);
+        this.setTarget(null);
+        this.returnWeapon(owner);
+        this.setSkills(0);
+    }
+
+    private void tickAssimilation() {
+        int phase = this.getAssimPhase();
+        if (phase == ASSIM_NONE) {
+            return;
+        }
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        float elapsed = this.getAssimElapsed(0.0F);
+        if (phase == ASSIM_WAITING && elapsed >= ASSIM_WAIT_TICKS) {
+            this.setAssimPhase(ASSIM_CALMING);
+        } else if (phase == ASSIM_PULLING && elapsed >= ASSIM_PULL_TICKS) {
+            this.playSound(SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 0.6F);
+            this.setAssimPhase(ASSIM_CALMING);
+        } else if (phase == ASSIM_CALMING && elapsed >= ASSIM_CALM_TICKS) {
+            this.setAssimPhase(ASSIM_NONE);
+        }
+    }
+
+    /** Quieto del todo mientras asimila. */
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || this.getAssimPhase() != ASSIM_NONE;
     }
 
     // ------------------------------------------------------------------

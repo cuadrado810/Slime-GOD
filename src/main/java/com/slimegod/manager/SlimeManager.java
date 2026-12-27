@@ -414,6 +414,20 @@ public final class SlimeManager {
         return new Result(true, "La vida del slime de " + name + " ahora es " + percent + "%.");
     }
 
+    /** /slimegod reiniciar_habilidades: olvida las habilidades y devuelve el arma. */
+    public static Result resetSkills(ServerPlayer target) {
+        SlimeGodSavedData.Record record = SlimeGodSavedData.of(target.server).get(target.getUUID());
+        String name = target.getGameProfile().getName();
+        SlimeGodEntity loaded = record != null && record.mode == SlimeGodSavedData.Mode.WORLD
+                ? findEntity(target.server, record.activeId) : null;
+        if (loaded == null) {
+            return new Result(false, "El slime de " + name + " tiene que estar en el mundo (no en la cabeza).");
+        }
+        loaded.resetSkills(target);
+        saveSnapshot(loaded);
+        return new Result(true, "Habilidades del slime de " + name + " reiniciadas.");
+    }
+
     /** Guarda ya una copia del estado del slime (por ejemplo, justo al ser derrotado). */
     public static void saveSnapshot(SlimeGodEntity slime) {
         UUID owner = slime.getOwnerUUID();
@@ -460,6 +474,10 @@ public final class SlimeManager {
             fresh.setCoreColor(snapshot.getInt("SlimeCore"));
             fresh.setFace(snapshot.getInt("SlimeFace"));
             fresh.setSkills(snapshot.getInt("SlimeSkills"));
+        }
+        if (snapshot != null && snapshot.contains("HandItems")) {
+            fresh.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack
+                    .parseOptional(fresh.registryAccess(), snapshot.getList("HandItems", 10).getCompound(0)));
         }
         if (place(player, level, fresh, spot, data, snapshot)) {
             return true;

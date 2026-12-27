@@ -1,5 +1,9 @@
 package com.slimegod.client.ui;
 
+import com.slimegod.network.AssimilationPayload;
+import com.slimegod.skill.SlimeSkill;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.network.RenameSlimePayload;
 import net.minecraft.client.Minecraft;
@@ -21,6 +25,8 @@ public class SlimeScreen extends Screen {
     private Page page = Page.MENU;
     private EditBox nameBox;
     private boolean renaming;
+    /** Mini panel "que vas a asimilar" abierto. */
+    private boolean choosing;
     private int left;
     private int top;
 
@@ -99,6 +105,70 @@ public class SlimeScreen extends Screen {
         return Component.translatable("gui.slimegod." + key);
     }
 
+    private boolean over(double mouseX, double mouseY, int x, int y, int w, int h) {
+        return mouseX >= this.left + x && mouseX < this.left + x + w
+                && mouseY >= this.top + y && mouseY < this.top + y + h;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.page == Page.MENU) {
+            if (this.choosing) {
+                if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && this.over(mouseX, mouseY, 110, 122, 100, 24)) {
+                    PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), true));
+                    this.minecraft.player.displayClientMessage(text("assim.give"), true);
+                    this.onClose();   // para que puedas darle el arma
+                } else if (!this.over(mouseX, mouseY, 80, 80, 160, 80) || this.over(mouseX, mouseY, 224, 84, 12, 12)) {
+                    this.choosing = false;
+                }
+                return true;   // con el mini panel abierto no se pulsa lo de debajo
+            }
+            if (this.over(mouseX, mouseY, 146, 113, 28, 28)) {
+                if (this.slime.getAssimPhase() == SlimeGodEntity.ASSIM_WAITING) {
+                    PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), false));
+                } else {
+                    this.choosing = true;
+                }
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** Boton central de asimilacion y su mini panel. */
+    private void renderAssimilation(GuiGraphics g, int mouseX, int mouseY) {
+        boolean waiting = this.slime.getAssimPhase() == SlimeGodEntity.ASSIM_WAITING;
+        boolean hover = !this.choosing && this.over(mouseX, mouseY, 146, 113, 28, 28);
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 200.0F);
+        UiDraw.panel(g, this.left + 146, this.top + 113, 28, 28, waiting ? 0xFF1E8C5A : 0xFF2A6FE0,
+                hover ? 0xFFFFFFFF : UiDraw.BORDER);
+        g.renderItem(new ItemStack(Items.IRON_SWORD), this.left + 152, this.top + 119);
+        g.pose().popPose();
+        if (hover) {
+            g.renderTooltip(this.font, text(waiting ? "assim.cancel" : "assim.title"), mouseX, mouseY);
+        }
+        if (!this.choosing) {
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 400.0F);
+        g.fill(this.left + 10, this.top + 34, this.left + W - 10, this.top + H - 8, 0x90000820);
+        UiDraw.panel(g, this.left + 80, this.top + 80, 160, 80, 0xFF143C8C, UiDraw.BORDER);
+        g.drawString(this.font, "x", this.left + 227, this.top + 86, UiDraw.TEXT);
+        g.drawCenteredString(this.font, text("assim.title"), this.left + 160, this.top + 88, 0xFFFFFFFF);
+        g.drawCenteredString(this.font, text("assim.what"), this.left + 160, this.top + 104, UiDraw.TEXT);
+        if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
+            UiDraw.panel(g, this.left + 110, this.top + 122, 100, 24, 0xFF2A6FE0,
+                    this.over(mouseX, mouseY, 110, 122, 100, 24) ? 0xFFFFFFFF : UiDraw.BORDER);
+            g.renderItem(new ItemStack(Items.IRON_SWORD), this.left + 118, this.top + 126);
+            g.drawCenteredString(this.font, text("assim.weapons"), this.left + 168, this.top + 130, 0xFFFFFFFF);
+        } else {
+            g.drawCenteredString(this.font, text("assim.locked"), this.left + 160, this.top + 130, 0xFFFFB0B0);
+        }
+        g.pose().popPose();
+    }
+
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.renaming && (keyCode == 257 || keyCode == 335)) {   // Intro
@@ -146,6 +216,10 @@ public class SlimeScreen extends Screen {
             g.pose().scale(1.5F, 1.5F, 1.0F);   // nombre en grande
             g.drawCenteredString(this.font, shown, 0, 0, UiDraw.TEXT);
             g.pose().popPose();
+        }
+
+        if (this.page == Page.MENU) {
+            this.renderAssimilation(g, mouseX, mouseY);
         }
 
         if (this.page == Page.STATS) {

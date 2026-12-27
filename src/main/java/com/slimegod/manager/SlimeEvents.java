@@ -1,6 +1,13 @@
 package com.slimegod.manager;
 
 import com.slimegod.SlimeGodMod;
+import com.slimegod.entity.SlimeGodEntity;
+import com.slimegod.skill.SlimeSkill;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Monster;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.network.HatSyncPayload;
 import net.minecraft.network.chat.Component;
@@ -15,6 +22,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Eventos del servidor que conectan el juego con SlimeManager. */
 @EventBusSubscriber(modid = SlimeGodMod.MOD_ID)
 public class SlimeEvents {
+
+    /** Los monstruos hostiles tambien atacan a un slime que sepa pelear, igual que a ti. */
+    @SubscribeEvent
+    public static void onMonsterJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Monster monster
+                && !(monster instanceof NeutralMob) && !(monster instanceof Creeper)) {
+            monster.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(monster, SlimeGodEntity.class,
+                    10, true, false, target -> ((SlimeGodEntity) target).hasSkill(SlimeSkill.SWORD_ASSIMILATION)));
+        }
+    }
 
     /** Cada segundo: el slime siempre debe poder estar junto al jugador. */
     @SubscribeEvent

@@ -48,5 +48,11 @@
   "gui.slimegod.skill.none": "Ninguno",
   "gui.slimegod.skill.learn": "Aprender",
   "gui.slimegod.skill.hold": "Mantén pulsado...",
-  "gui.slimegod.skill.learned": "¡Aprendida!"
+  "gui.slimegod.skill.learned": "¡Aprendida!",
+  "gui.slimegod.assim.title": "Asimilación",
+  "gui.slimegod.assim.cancel": "Cancelar asimilación",
+  "gui.slimegod.assim.what": "¿Qué vas a asimilar?",
+  "gui.slimegod.assim.weapons": "Armas",
+  "gui.slimegod.assim.locked": "Falta la habilidad",
+  "gui.slimegod.assim.give": "Dale clic derecho con un arma (10 s)"
 }

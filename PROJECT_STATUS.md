@@ -108,3 +108,9 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 ## 9. Árbol de habilidades (entregado, SIN PROBAR)
 - `client/ui/SkillsScreen`: una habilidad, "Asimilación de espada" (`skill/SlimeSkill`), ficha deslizante con rueda, sin requisitos, "Aprender" manteniendo 3 s. Se guarda en el slime.
 - **Falta (lo definirá el usuario):** el modo asimilación, dar el arma al slime y atacar con su daño y encantamientos.
+
+## 10. Asimilación y combate (entregado, SIN PROBAR)
+- Botón central de la interfaz → "Armas": el slime se queda quieto y vibra (máx. 10 s; el mismo botón cancela). Clic derecho con arma cuerpo a cuerpo = la asimila (animación) y queda en su mano (invisible).
+- Al aprender "Asimilación de espada" pelea como un lobo y los monstruos hostiles lo atacan. Usa daño, encantamientos y velocidad del arma; no gasta durabilidad.
+- Decisiones provisionales (confirmar): al asimilar otra arma se devuelve la anterior; sin desgaste; sin barrido (es exclusivo del jugador).
+- `/slimegod reiniciar_habilidades <jugador>` (devuelve el arma).

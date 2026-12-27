@@ -125,16 +125,24 @@ jelly(c,m,(48,118,215,245),(30,90,190,245),16+P,195+P)
 box(82,3,237,27,(34,96,195,255),(18,58,140,255))
 c.save(OUT+'skills.png')
 a=Image.new('RGBA',(48,28)); d=ImageDraw.Draw(a)
-d.ellipse([10,23,39,27],fill=(40,110,200,150))
-d.rounded_rectangle([9,4,39,25],11,fill=(110,205,255,235),outline=(200,245,255,255))
-# espada de madera en diagonal (o=contorno, l=claro, m=medio, g=guarda)
+rows={5:(19,28),6:(16,31),7:(14,33),8:(13,34),9:(12,35),10:(11,36),11:(11,36),12:(10,37),13:(10,37),14:(9,38),15:(9,38),16:(8,39),17:(8,39),18:(7,40),19:(7,40),20:(6,41),21:(6,41),22:(6,41),23:(7,40),24:(9,38)}
+def jellyc(y): t=(y-5)/19; return (int(135-75*t),int(215-85*t),255,255)
+d.rectangle([8,25,39,26],fill=(30,90,180,150))
+for y,(x0,x1) in rows.items(): d.line([(x0,y),(x1,y)],fill=jellyc(y))
 SWORD=["..........ooo",".........ollo","........ollmo",".......ollmo.","......ollmo..",".oo..ollmo...",".ogoollmo....","..ogolmo.....","...ogmo......","...omgo......","..omooggo....","ooo...ooo....","oo..........."]
-COL={'o':(55,35,20,255),'l':(190,140,85,255),'m':(140,95,55,255),'g':(100,70,45,255)}
+COL={'o':(55,35,20),'l':(200,150,95),'m':(150,100,60),'g':(105,75,48)}
 for j,row in enumerate(SWORD):
     for i,ch in enumerate(row):
-        if ch in COL: d.point((23+i,10+j),fill=COL[ch])
-d.rectangle([17,11,18,15],fill=(20,40,110,255)); d.rectangle([24,11,25,15],fill=(20,40,110,255))
-d.line([(13,9),(17,6)],fill=(235,252,255,255),width=2)
-for x,y in [(5,8),(43,6),(44,19),(4,20)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
-d.line([(3,3),(6,6)],fill=(150,230,255,255)); d.line([(10,0),(11,3)],fill=(150,230,255,255))
+        x,y=21+i,10+j
+        if ch in COL and y in rows:
+            base=jellyc(y); k=0.22 if x<31 else 0.34   # cuanto la tapa la gelatina
+            d.point((x,y),fill=tuple(int(c*(1-k)+b*k) for c,b in zip(COL[ch],base[:3]))+(255,))
+# borde, velo por delante de la hoja y brillos
+for y,(x0,x1) in rows.items():
+    d.point((x0,y),fill=(205,245,255,255)); d.point((x1,y),fill=(205,245,255,255))
+d.line([(19,5),(28,5)],fill=(215,248,255,255)); d.line([(9,24),(38,24)],fill=(150,225,255,255))
+for p in [(27,19),(28,18),(29,17),(30,16),(26,14),(33,13)]: d.point(p,fill=(190,235,255,255))
+d.rectangle([16,13,17,17],fill=(18,35,100,255)); d.rectangle([24,13,25,17],fill=(18,35,100,255))
+d.line([(14,10),(19,7)],fill=(240,253,255,255),width=2); d.point((13,13),fill=(240,253,255,255))
+for x,y in [(3,9),(43,7),(45,18),(2,19)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
 a.resize((96,56),0).save(OUT+'skill_sword.png')
