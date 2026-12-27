@@ -3,6 +3,7 @@ package com.slimegod.entity;
 import com.slimegod.entity.appearance.PetColors;
 import com.slimegod.entity.appearance.SlimeExpression;
 import com.slimegod.manager.SlimeManager;
+import com.slimegod.skill.SlimeSkill;
 import com.slimegod.network.OpenSlimeScreenPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.slimegod.pet.needs.PetNeeds;
@@ -86,6 +87,9 @@ public class SlimeGodEntity extends TamableAnimal {
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_FACE =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    /** Habilidades aprendidas: un bit por cada SlimeSkill. */
+    private static final EntityDataAccessor<Integer> DATA_SKILLS =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
     /** Solo cliente: {color, nucleo, cara} que se estan probando en la pantalla de personalizacion. */
     private int[] preview;
 
@@ -146,6 +150,7 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_EXPRESSION, 0);
         builder.define(DATA_CORE, -1);
         builder.define(DATA_FACE, -1);
+        builder.define(DATA_SKILLS, 0);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -169,6 +174,18 @@ public class SlimeGodEntity extends TamableAnimal {
 
     public void setFace(int face) {
         this.entityData.set(DATA_FACE, face >= 0 && face < SlimeExpression.values().length ? face : -1);
+    }
+
+    public boolean hasSkill(SlimeSkill skill) {
+        return (this.entityData.get(DATA_SKILLS) & (1 << skill.ordinal())) != 0;
+    }
+
+    public void learnSkill(SlimeSkill skill) {
+        this.entityData.set(DATA_SKILLS, this.entityData.get(DATA_SKILLS) | (1 << skill.ordinal()));
+    }
+
+    public void setSkills(int bits) {
+        this.entityData.set(DATA_SKILLS, bits);
     }
 
     public void setPreview(int[] values) {
@@ -217,6 +234,7 @@ public class SlimeGodEntity extends TamableAnimal {
         tag.putInt("SlimeColor", this.getColor());
         tag.putInt("SlimeCore", this.entityData.get(DATA_CORE));
         tag.putInt("SlimeFace", this.entityData.get(DATA_FACE));
+        tag.putInt("SlimeSkills", this.entityData.get(DATA_SKILLS));
         this.needs.save(tag);
         tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
@@ -233,6 +251,7 @@ public class SlimeGodEntity extends TamableAnimal {
         if (tag.contains("SlimeFace")) {
             this.setFace(tag.getInt("SlimeFace"));
         }
+        this.setSkills(tag.getInt("SlimeSkills"));
         this.needs.load(tag);
         if (tag.contains("DefeatStart")) {
             this.entityData.set(DATA_DEFEAT_START, tag.getLong("DefeatStart"));

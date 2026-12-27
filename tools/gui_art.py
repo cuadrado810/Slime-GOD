@@ -116,3 +116,25 @@ d=ImageDraw.Draw(c)
 d.ellipse([34+P,112+P,122+P,128+P],fill=(48,104,190,255))
 for x,y in [(30,52),(126,56)]: spark(c,x+P,y+P,5)
 c.save(OUT+'custom.png')
+
+# ---- habilidades: fondo y dibujo de "Asimilacion de espada"
+c=Image.new('RGBA',S)
+m=mask(S); d=ImageDraw.Draw(m); blob(d,8,16,311,195,12)
+for x,y,w,h in [(3,40,10,30),(4,110,8,46),(20,192,44,7),(130,193,60,5),(252,192,46,7),(307,44,9,40),(308,128,8,36),(268,12,30,8),(20,11,36,8)]: sq(d,x,y,w,h)
+jelly(c,m,(48,118,215,245),(30,90,190,245),16+P,195+P)
+box(82,3,237,27,(34,96,195,255),(18,58,140,255))
+c.save(OUT+'skills.png')
+a=Image.new('RGBA',(48,28)); d=ImageDraw.Draw(a)
+d.ellipse([10,23,39,27],fill=(40,110,200,150))
+d.rounded_rectangle([9,4,39,25],11,fill=(110,205,255,235),outline=(200,245,255,255))
+# espada de madera en diagonal (o=contorno, l=claro, m=medio, g=guarda)
+SWORD=["..........ooo",".........ollo","........ollmo",".......ollmo.","......ollmo..",".oo..ollmo...",".ogoollmo....","..ogolmo.....","...ogmo......","...omgo......","..omooggo....","ooo...ooo....","oo..........."]
+COL={'o':(55,35,20,255),'l':(190,140,85,255),'m':(140,95,55,255),'g':(100,70,45,255)}
+for j,row in enumerate(SWORD):
+    for i,ch in enumerate(row):
+        if ch in COL: d.point((23+i,10+j),fill=COL[ch])
+d.rectangle([17,11,18,15],fill=(20,40,110,255)); d.rectangle([24,11,25,15],fill=(20,40,110,255))
+d.line([(13,9),(17,6)],fill=(235,252,255,255),width=2)
+for x,y in [(5,8),(43,6),(44,19),(4,20)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
+d.line([(3,3),(6,6)],fill=(150,230,255,255)); d.line([(10,0),(11,3)],fill=(150,230,255,255))
+a.resize((96,56),0).save(OUT+'skill_sword.png')

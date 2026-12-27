@@ -39,5 +39,14 @@
   "gui.slimegod.face.3": "Dormido",
   "gui.slimegod.face.4": "Enfadado",
   "gui.slimegod.core_hint": "El núcleo se ve al ser derrotado",
-  "gui.slimegod.saved": "¡Guardado!"
+  "gui.slimegod.saved": "¡Guardado!",
+  "gui.slimegod.skill.sword": "Asimilación de espada",
+  "gui.slimegod.skill.sword.desc": "Tu slime asimila tu arma para atacar con sus características.",
+  "gui.slimegod.skill.sword.use": "Dale al slime cualquier arma tuya mientras está en modo asimilación y la asimilará (perderás el arma). Cuando ataque, lo hará con el daño y las propiedades de esa arma, por ejemplo Aspecto ígneo.",
+  "gui.slimegod.skill.how": "Cómo usar",
+  "gui.slimegod.skill.requirements": "Requisitos:",
+  "gui.slimegod.skill.none": "Ninguno",
+  "gui.slimegod.skill.learn": "Aprender",
+  "gui.slimegod.skill.hold": "Mantén pulsado...",
+  "gui.slimegod.skill.learned": "¡Aprendida!"
 }

@@ -104,3 +104,7 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - `client/ui/CustomizeScreen` (según `interfaz_personalizacion.png`): color del slime y del núcleo (cuadro de tonos + barra), 5 caras fijas + automática, Predeterminado y Guardar, con vista previa.
 - Los tintes y el cubo de agua ya **no** cambian el color (decisión del usuario).
 - El núcleo solo se ve al ser derrotado (`SlimeGodCoreLayer` + `slime_god_core.png`).
+
+## 9. Árbol de habilidades (entregado, SIN PROBAR)
+- `client/ui/SkillsScreen`: una habilidad, "Asimilación de espada" (`skill/SlimeSkill`), ficha deslizante con rueda, sin requisitos, "Aprender" manteniendo 3 s. Se guarda en el slime.
+- **Falta (lo definirá el usuario):** el modo asimilación, dar el arma al slime y atacar con su daño y encantamientos.

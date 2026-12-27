@@ -459,6 +459,7 @@ public final class SlimeManager {
         if (snapshot != null && snapshot.contains("SlimeCore")) {
             fresh.setCoreColor(snapshot.getInt("SlimeCore"));
             fresh.setFace(snapshot.getInt("SlimeFace"));
+            fresh.setSkills(snapshot.getInt("SlimeSkills"));
         }
         if (place(player, level, fresh, spot, data, snapshot)) {
             return true;

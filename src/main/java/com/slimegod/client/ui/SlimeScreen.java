@@ -75,6 +75,8 @@ public class SlimeScreen extends Screen {
                 132, 52, text(key), icon, false, b -> {
             if (target == Page.CUSTOM) {
                 this.minecraft.setScreen(new CustomizeScreen(this.slime));
+            } else if (target == Page.SKILLS) {
+                this.minecraft.setScreen(new SkillsScreen(this.slime));
             } else {
                 this.show(target);
             }

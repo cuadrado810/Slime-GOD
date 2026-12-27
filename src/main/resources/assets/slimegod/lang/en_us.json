@@ -39,5 +39,14 @@
   "gui.slimegod.face.3": "Sleeping",
   "gui.slimegod.face.4": "Angry",
   "gui.slimegod.core_hint": "The core shows when defeated",
-  "gui.slimegod.saved": "Saved!"
+  "gui.slimegod.saved": "Saved!",
+  "gui.slimegod.skill.sword": "Sword assimilation",
+  "gui.slimegod.skill.sword.desc": "Your slime assimilates your weapon and attacks with its traits.",
+  "gui.slimegod.skill.sword.use": "Give your slime any of your weapons while it is in assimilation mode and it will assimilate it (you lose the weapon). Its attacks will use that weapon's damage and properties, such as Fire Aspect.",
+  "gui.slimegod.skill.how": "How to use",
+  "gui.slimegod.skill.requirements": "Requirements:",
+  "gui.slimegod.skill.none": "None",
+  "gui.slimegod.skill.learn": "Learn",
+  "gui.slimegod.skill.hold": "Keep holding...",
+  "gui.slimegod.skill.learned": "Learned!"
 }
