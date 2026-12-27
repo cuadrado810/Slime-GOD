@@ -20,6 +20,8 @@ import net.minecraft.resources.ResourceLocation;
 public class SlimeGodHighlightLayer extends RenderLayer<SlimeGodEntity, SlimeGodModel> {
     private static final ResourceLocation HIGHLIGHT = SlimeGodMod.id("textures/entity/slime_god_highlight.png");
 
+    private static final ResourceLocation FACE = SlimeGodMod.id("textures/entity/slime_god.png");
+
     public SlimeGodHighlightLayer(RenderLayerParent<SlimeGodEntity, SlimeGodModel> parent) {
         super(parent);
     }
@@ -37,5 +39,8 @@ public class SlimeGodHighlightLayer extends RenderLayer<SlimeGodEntity, SlimeGod
         model.renderToBuffer(poseStack, consumer, packedLight,
                 LivingEntityRenderer.getOverlayCoords(entity, 0.0F), 0xFFFFFFFF);
         model.setTintEnabled(true);
+        // Ojos y sonrojo con sus colores de siempre.
+        model.renderFace(poseStack, bufferSource.getBuffer(RenderType.entityCutoutNoCull(FACE)), packedLight,
+                LivingEntityRenderer.getOverlayCoords(entity, 0.0F));
     }
 }

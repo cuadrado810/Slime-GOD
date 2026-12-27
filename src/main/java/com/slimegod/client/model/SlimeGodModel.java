@@ -243,6 +243,9 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
         // move: 0 = quieto, 1 = a toda velocidad.  idle = lo contrario.
         // move: 0 = quieto, 1 = a toda velocidad.  (Como gorro siempre 0: solo respira y tiembla.)
+        // Con color propio, ojos y mejillas no se tinen: se dibujan aparte (renderFace).
+        this.setFaceSkipped(!PetColors.isDefault(color));
+
         float move = still ? 0.0F : Mth.clamp(limbSwingAmount * 1.6F, 0.0F, 1.0F);
         float idle = 1.0F - move;
 
@@ -419,6 +422,34 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         this.core.render(poseStack, buffer, packedLight, packedOverlay, color);
         poseStack.popPose();
         this.core.skipDraw = skip;
+    }
+
+    private void setFaceSkipped(boolean skipped) {
+        this.eyeLeft.skipDraw = skipped;
+        this.eyeRight.skipDraw = skipped;
+        for (ModelPart part : this.darkPixels) {
+            part.skipDraw = skipped;
+        }
+        for (ModelPart part : this.pinkPixels) {
+            part.skipDraw = skipped;
+        }
+    }
+
+    /** Dibuja solo la cara (ojos y mejillas) con sus colores originales. */
+    public void renderFace(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay) {
+        this.setFaceSkipped(false);
+        poseStack.pushPose();
+        this.body.translateAndRotate(poseStack);
+        this.eyeLeft.render(poseStack, buffer, packedLight, packedOverlay);
+        this.eyeRight.render(poseStack, buffer, packedLight, packedOverlay);
+        for (ModelPart part : this.darkPixels) {
+            part.render(poseStack, buffer, packedLight, packedOverlay);
+        }
+        for (ModelPart part : this.pinkPixels) {
+            part.render(poseStack, buffer, packedLight, packedOverlay);
+        }
+        poseStack.popPose();
+        this.setFaceSkipped(true);
     }
 
     public void setTintEnabled(boolean enabled) {

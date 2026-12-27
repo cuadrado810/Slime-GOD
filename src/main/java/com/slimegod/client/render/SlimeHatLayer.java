@@ -72,6 +72,8 @@ public class SlimeHatLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
             this.model.setTintEnabled(false);
             this.model.renderToBuffer(poseStack, glow, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
             this.model.setTintEnabled(true);
+            this.model.renderFace(poseStack, bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)),
+                    packedLight, OverlayTexture.NO_OVERLAY);
         }
         poseStack.popPose();
     }
