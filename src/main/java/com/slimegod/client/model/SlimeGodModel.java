@@ -221,11 +221,10 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         if (defeat >= 0.0F) {
             SwarmSim state = SwarmSim.of(entity, COUNT);
             this.simEntityY = Mth.lerp(ageInTicks - entity.tickCount, entity.yo, entity.getY());
-            if (defeat >= 1.0F) {
-                state.updateGround(entity, SCX, SCZ, defeat, ageInTicks);
-            }
+            state.plan(entity, X, Y, Z, SCX, SCZ, VY0, GRAVITY);
+            state.updateGround(entity, state.endX, state.endZ, defeat, ageInTicks);
             if (defeat >= Regeneration.COOLDOWN_TICKS) {
-                state.stepRegroup(entity, defeat, X, Y, Z, SCX, SCZ);
+                state.stepRegroup(entity, defeat, X, Y, Z, state.endX, state.endZ);
             }
             this.sim = state;
         } else {
@@ -314,8 +313,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                     float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (hy - restY));
                     float flight = (vy + Mth.sqrt(disc)) / GRAVITY;          // lo que tarda en llegar al suelo
                     float u = Math.min(1.0F, t / flight);
-                    x = hx + (SCX[i] - hx) * u;
-                    z = hz + (SCZ[i] - hz) * u;
+                    x = this.sim.flightX(i, u);
+                    z = this.sim.flightZ(i, u);
                     y = Math.max(restY, hy + vy * t - 0.5F * GRAVITY * t * t);
                     float tumble = 1.0F - u;
                     part.xRot = TUMX[i] * tumble;
@@ -391,17 +390,6 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
      * El nucleo (morado, 2 x 2 x 2) aparece en el centro al explotar el slime, se queda flotando y
      * moviendose un poco en su sitio durante toda la recuperacion, y se funde al terminar de reagruparse.
      */
-    /** El cubito al que acompana el casco: uno que cae a media distancia. */
-    private static int helmetCube() {
-        for (int i = 0; i < COUNT; i++) {
-            float radius = Mth.sqrt(SCX[i] * SCX[i] + SCZ[i] * SCZ[i]);
-            if (radius > 9.0F && radius < 12.0F) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
     /** Al ser derrotado el casco sale despedido, cae al suelo y al revivir vuelve como un cubito mas. */
     private void placeHelmet(float t) {
         this.helmetX = 0.0F;
@@ -412,23 +400,22 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         if (t < 0.0F || this.sim == null) {
             return;
         }
-        int k = helmetCube();
+        float vy = 4.5F;
+        float restY = HELMET_HEIGHT + this.sim.helmetOffsetPx(this.simEntityY);
         if (t < Regeneration.COOLDOWN_TICKS) {
-            float restY = HELMET_HEIGHT + this.sim.restOffsetPx(k, this.simEntityY);
-            float vy = VY0[k];
             float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (HELMET_HEIGHT - restY));
             float u = Math.min(1.0F, t / ((vy + Mth.sqrt(disc)) / GRAVITY));
-            this.helmetX = SCX[k] * u;
-            this.helmetZ = SCZ[k] * u;
+            this.helmetX = this.sim.helmetX(u);
+            this.helmetZ = this.sim.helmetZ(u);
             this.helmetY = Math.max(restY, HELMET_HEIGHT + vy * t - 0.5F * GRAVITY * t * t);
-            this.helmetPitch = TUMX[k] * (1.0F - u);
-            this.helmetRoll = TUMZ[k] * (1.0F - u) + 0.25F * u;   // queda algo ladeado
+            this.helmetPitch = 7.0F * (1.0F - u);
+            this.helmetRoll = -5.0F * (1.0F - u) + 0.25F * u;   // queda algo ladeado
         } else {
             float u = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS);
             float smooth = u * u * (3.0F - 2.0F * u);
-            this.helmetX = this.sim.outX[k] - X[k] * smooth;
-            this.helmetZ = this.sim.outZ[k] - Z[k] * smooth;
-            this.helmetY = this.sim.outY[k] + Mth.lerp(smooth, HELMET_HEIGHT - REST_Y, HELMET_HEIGHT - Y[k]);
+            this.helmetX = this.sim.helmetX(1.0F) * (1.0F - smooth);
+            this.helmetZ = this.sim.helmetZ(1.0F) * (1.0F - smooth);
+            this.helmetY = Mth.lerp(smooth, restY, HELMET_HEIGHT) + 3.0F * Mth.sin(smooth * Mth.PI);
             this.helmetRoll = 0.25F * (1.0F - smooth);
         }
     }

@@ -140,6 +140,10 @@ public class SlimeGodEntity extends TamableAnimal {
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.BOOLEAN);
     /** El casco cubre todo el slime: su armadura y dureza se multiplican por 4. */
     private static final ResourceLocation COVERAGE = ResourceLocation.fromNamespaceAndPath("slimegod", "helmet_coverage");
+    /** Hacia donde sale despedido al ser derrotado (angulo en el mundo), o NO_BLAST si no hubo golpe. */
+    private static final EntityDataAccessor<Float> DATA_BLAST =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+    public static final float NO_BLAST = 1000.0F;
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
     private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
@@ -242,6 +246,7 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_HELMETS, new CompoundTag());
         builder.define(DATA_ASSIM_KIND, KIND_WEAPON);
         builder.define(DATA_SHOW_ARMOR, true);
+        builder.define(DATA_BLAST, NO_BLAST);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -639,7 +644,24 @@ public class SlimeGodEntity extends TamableAnimal {
             super.die(source);
             return;
         }
+        this.entityData.set(DATA_BLAST, this.blastAngle(source));
         this.startDefeat();
+    }
+
+    public float getBlastAngle() {
+        return this.entityData.get(DATA_BLAST);
+    }
+
+    /** Direccion contraria al atacante (o a lo que le golpeo). */
+    private float blastAngle(DamageSource source) {
+        Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
+        Vec3 from = attacker != null && attacker != this ? attacker.position() : source.getSourcePosition();
+        if (from == null) {
+            return NO_BLAST;
+        }
+        double dx = this.getX() - from.x;
+        double dz = this.getZ() - from.z;
+        return dx * dx + dz * dz < 1.0E-4D ? NO_BLAST : (float) Math.atan2(dz, dx);
     }
 
     private void startDefeat() {

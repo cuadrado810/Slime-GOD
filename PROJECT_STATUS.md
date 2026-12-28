@@ -133,3 +133,6 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Estadísticas muestra armadura y dureza (con el x4).
 - El casco se ve también en el slime-gorro (viaja en `HatSyncPayload`).
 - Al ser derrotado cae con los cubitos y vuelve al revivir (`SlimeGodModel.placeHelmet`).
+
+## 15. Explosión con choques y dirección (entregado, SIN PROBAR)
+- Al ser derrotado, cubitos y casco salen en dirección contraria al golpe y chocan con las paredes (`SwarmSim.plan`). Sin atacante (comando) explota hacia todos lados.

@@ -46,6 +46,19 @@ final class SwarmSim {
     private final double[] sy;
     private final double[] sz;
     private boolean groundReady;
+    private boolean planned;
+    /** Trozos en que se divide el vuelo para comprobar choques. */
+    private static final int STEPS = 16;
+    /** Medio lado del casco, en bloques (es mucho mas grande que un cubito). */
+    private static final double HELMET_HALF = 0.22D;
+    /** Camino de cada cubito (pixeles del modelo) y sitio donde acaba. */
+    private final float[][] pathX;
+    private final float[][] pathZ;
+    final float[] endX;
+    final float[] endZ;
+    final float[] helmetPathX = new float[STEPS + 1];
+    final float[] helmetPathZ = new float[STEPS + 1];
+    private float helmetGround;
     private boolean regroupReady;
     private double originX;
     private double originZ;
@@ -66,6 +79,10 @@ final class SwarmSim {
         this.sx = new double[n];
         this.sy = new double[n];
         this.sz = new double[n];
+        this.pathX = new float[n][STEPS + 1];
+        this.pathZ = new float[n][STEPS + 1];
+        this.endX = new float[n];
+        this.endZ = new float[n];
     }
 
     static SwarmSim of(SlimeGodEntity entity, int n) {
@@ -83,12 +100,115 @@ final class SwarmSim {
         if (sim != null) {
             sim.groundReady = false;
             sim.regroupReady = false;
+            sim.planned = false;
         }
     }
 
     /** Desplazamiento (en pixeles del modelo, respecto a los pies del slime) del suelo bajo el cubito i. */
     float restOffsetPx(int i, double entityY) {
         return (float) ((this.restAbs[i] - entityY) * 16.0D);
+    }
+
+    // ------------------------------------------------------------------ explosion
+
+    /**
+     * Calcula una vez por donde volara cada cubito (y el casco): hacia el lado contrario del golpe y
+     * chocando con los bloques (resbala por la pared en vez de atravesarla).
+     */
+    void plan(SlimeGodEntity entity, float[] hx, float[] hy, float[] hz, float[] scx, float[] scz,
+              float[] vy, float gravity) {
+        if (this.planned) {
+            return;
+        }
+        this.planned = true;
+        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double c = Math.cos(yaw);
+        double s = Math.sin(yaw);
+        float angle = entity.getBlastAngle();
+        boolean blast = angle != SlimeGodEntity.NO_BLAST;
+        // Direccion del golpe pasada a los ejes del modelo.
+        float dirX = blast ? (float) (Math.cos(angle) * c + Math.sin(angle) * s) : 0.0F;
+        float dirZ = blast ? (float) (Math.cos(angle) * s - Math.sin(angle) * c) : 0.0F;
+        for (int i = 0; i < this.n; i++) {
+            float tx = scx[i];
+            float tz = scz[i];
+            if (blast) {   // como un monton de arena golpeado: un abanico hacia delante
+                float along = 5.0F + 1.1F * Mth.sqrt(scx[i] * scx[i] + scz[i] * scz[i]);
+                float side = scz[i] * 0.6F;
+                tx = dirX * along - dirZ * side;
+                tz = dirZ * along + dirX * side;
+            }
+            this.trace(entity, hx[i], hy[i], hz[i], tx, tz, vy[i], gravity, HALF, this.pathX[i], this.pathZ[i]);
+            this.endX[i] = this.pathX[i][STEPS];
+            this.endZ[i] = this.pathZ[i][STEPS];
+        }
+        this.trace(entity, 0.0F, 4.0F, 0.0F, blast ? dirX * 14.0F : 8.0F, blast ? dirZ * 14.0F : -6.0F,
+                4.5F, gravity, HELMET_HALF, this.helmetPathX, this.helmetPathZ);
+        this.helmetGround = sampleGround(entity, this.helmetPathX[STEPS], this.helmetPathZ[STEPS]);
+    }
+
+    private void trace(SlimeGodEntity entity, float hx, float hy, float hz, float tx, float tz, float vy,
+                       float gravity, double half, float[] outPathX, float[] outPathZ) {
+        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double c = Math.cos(yaw);
+        double s = Math.sin(yaw);
+        double ex = entity.getX();
+        double ey = entity.getY();
+        double ez = entity.getZ();
+        Level level = entity.level();
+        double minY = ey + half + 0.001D;
+        double x = ex + (hx * c + hz * s) / 16.0D;
+        double z = ez + (hx * s - hz * c) / 16.0D;
+        if (!free(level, x, Math.max(minY, ey + hy / 16.0D), z, half)) {   // pegado a la pared: desde el centro
+            x = ex;
+            z = ez;
+        }
+        double stepX = (ex + (tx * c + tz * s) / 16.0D - x) / STEPS;
+        double stepZ = (ez + (tx * s - tz * c) / 16.0D - z) / STEPS;
+        float flight = (vy + Mth.sqrt(vy * vy + 2.0F * gravity * Math.max(0.0F, hy - 0.5F))) / gravity;
+        for (int step = 0; step <= STEPS; step++) {
+            if (step > 0) {
+                float t = flight * step / STEPS;
+                double y = Math.max(minY, ey + (hy + vy * t - 0.5F * gravity * t * t) / 16.0D);
+                if (free(level, x + stepX, y, z + stepZ, half)) {
+                    x += stepX;
+                    z += stepZ;
+                } else if (free(level, x + stepX, y, z, half)) {
+                    x += stepX;
+                } else if (free(level, x, y, z + stepZ, half)) {
+                    z += stepZ;
+                }
+            }
+            outPathX[step] = (float) (((x - ex) * c + (z - ez) * s) * 16.0D);
+            outPathZ[step] = (float) (((x - ex) * s - (z - ez) * c) * 16.0D);
+        }
+    }
+
+    private static float along(float[] path, float u) {
+        float f = Mth.clamp(u, 0.0F, 1.0F) * STEPS;
+        int a = (int) f;
+        return Mth.lerp(f - a, path[a], path[Math.min(a + 1, STEPS)]);
+    }
+
+    float flightX(int i, float u) {
+        return along(this.pathX[i], u);
+    }
+
+    float flightZ(int i, float u) {
+        return along(this.pathZ[i], u);
+    }
+
+    float helmetX(float u) {
+        return along(this.helmetPathX, u);
+    }
+
+    float helmetZ(float u) {
+        return along(this.helmetPathZ, u);
+    }
+
+    /** Suelo bajo el casco caido, en pixeles respecto a los pies del slime. */
+    float helmetOffsetPx(double entityY) {
+        return (float) ((this.helmetGround - entityY) * 16.0D);
     }
 
     // ------------------------------------------------------------------ suelo
@@ -107,6 +227,9 @@ final class SwarmSim {
             this.originZ = entity.getZ();
             this.lastAge = ageInTicks;
         } else if (entity.tickCount != this.lastRefreshTick) {
+            if (entity.tickCount % 10 == 0) {
+                this.helmetGround = sampleGround(entity, this.helmetPathX[STEPS], this.helmetPathZ[STEPS]);
+            }
             // Revision rodante: cada tick se vuelve a mirar 1 de cada 10 cubitos (por si se rompe o se pone un bloque).
             this.lastRefreshTick = entity.tickCount;
             for (int i = entity.tickCount % 10; i < this.n; i += 10) {
@@ -229,6 +352,10 @@ final class SwarmSim {
     }
 
     private static boolean free(Level level, double x, double y, double z) {
-        return level.noCollision(new AABB(x - HALF, y - HALF, z - HALF, x + HALF, y + HALF, z + HALF));
+        return free(level, x, y, z, HALF);
+    }
+
+    private static boolean free(Level level, double x, double y, double z, double half) {
+        return level.noCollision(new AABB(x - half, y - half, z - half, x + half, y + half, z + half));
     }
 }
