@@ -40,9 +40,9 @@
   "gui.slimegod.face.4": "Angry",
   "gui.slimegod.core_hint": "The core shows when defeated",
   "gui.slimegod.saved": "Saved!",
-  "gui.slimegod.skill.sword": "Sword assimilation",
+  "gui.slimegod.skill.sword": "Weapon assimilation",
   "gui.slimegod.skill.sword.desc": "Your slime assimilates your weapon and attacks with its traits.",
-  "gui.slimegod.skill.sword.use": "Give your slime any of your weapons while it is in assimilation mode and it will assimilate it (you lose the weapon). Its attacks will use that weapon's damage and properties, such as Fire Aspect.",
+  "gui.slimegod.skill.sword.use": "Give your slime a melee weapon while it is in assimilation mode. It will attack with its damage and properties, such as Fire Aspect. Switch weapons in Memories. Weapons with 5 uses or fewer are rejected.",
   "gui.slimegod.skill.how": "How to use",
   "gui.slimegod.skill.requirements": "Requirements:",
   "gui.slimegod.skill.none": "None",
@@ -54,5 +54,14 @@
   "gui.slimegod.assim.what": "What will you assimilate?",
   "gui.slimegod.assim.weapons": "Weapons",
   "gui.slimegod.assim.locked": "Skill required",
-  "gui.slimegod.assim.give": "Right-click it with a weapon (10 s)"
+  "gui.slimegod.assim.give": "Right-click it with a weapon (10 s)",
+  "gui.slimegod.skill.sword.warning": "Warning! You lose the weapon forever.",
+  "gui.slimegod.memories": "Memories",
+  "gui.slimegod.memories.empty": "No weapons yet",
+  "gui.slimegod.memories.use": "Use",
+  "gui.slimegod.memories.in_use": "In use",
+  "gui.slimegod.memories.forget": "Forget",
+  "gui.slimegod.memories.sure": "Sure?",
+  "gui.slimegod.memories.durability": "Durability: %s / %s",
+  "message.slimegod.assim.fragile": "The weapon is too fragile to assimilate"
 }

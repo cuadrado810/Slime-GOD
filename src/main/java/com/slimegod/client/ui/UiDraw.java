@@ -37,4 +37,18 @@ final class UiDraw {
     static void icon(GuiGraphics g, int index, int x, int y) {
         image(g, ICONS, x, y, index * 32, 0, 32, 32, 160, 32);
     }
+
+    /** Dibujito de pixeles: 'w' usa el color principal, 's' el de sombra. */
+    static void pixels(GuiGraphics g, String[] rows, int x, int y, int main, int shade) {
+        for (int row = 0; row < rows.length; row++) {
+            for (int col = 0; col < rows[row].length(); col++) {
+                char c = rows[row].charAt(col);
+                if (c != '.') {
+                    int px = x + col * 3 / 2;
+                    int py = y + row * 2;
+                    g.fill(px, py, px + 2, py + 2, c == 'w' ? main : shade);
+                }
+            }
+        }
+    }
 }

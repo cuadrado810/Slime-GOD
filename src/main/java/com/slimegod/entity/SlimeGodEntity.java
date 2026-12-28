@@ -1,5 +1,9 @@
 package com.slimegod.entity;
 
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -116,6 +120,11 @@ public class SlimeGodEntity extends TamableAnimal {
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<ItemStack> DATA_ASSIM_ITEM =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.ITEM_STACK);
+    /** Armas asimiladas: {items:[...], active:n}. La activa es la que el slime tiene en la mano. */
+    private static final EntityDataAccessor<CompoundTag> DATA_MEMORIES =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
+    private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("c", "tools/melee_weapon"));
     /** Momento del juego a partir del cual puede volver a golpear. */
@@ -209,6 +218,7 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_ASSIM, ASSIM_NONE);
         builder.define(DATA_ASSIM_START, 0L);
         builder.define(DATA_ASSIM_ITEM, ItemStack.EMPTY);
+        builder.define(DATA_MEMORIES, new CompoundTag());
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -293,6 +303,7 @@ public class SlimeGodEntity extends TamableAnimal {
         tag.putInt("SlimeCore", this.entityData.get(DATA_CORE));
         tag.putInt("SlimeFace", this.entityData.get(DATA_FACE));
         tag.putInt("SlimeSkills", this.entityData.get(DATA_SKILLS));
+        tag.put("SlimeMemories", this.entityData.get(DATA_MEMORIES).copy());
         this.needs.save(tag);
         tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
@@ -311,6 +322,13 @@ public class SlimeGodEntity extends TamableAnimal {
         }
         this.setSkills(tag.getInt("SlimeSkills"));
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        if (tag.contains("SlimeMemories")) {
+            this.loadMemories(tag.getCompound("SlimeMemories"));
+        }
+        // Slimes de la version anterior: el arma que ya tenian pasa a ser su primera memoria.
+        if (this.getMemories().isEmpty() && !this.getMainHandItem().isEmpty()) {
+            this.addMemory(this.getMainHandItem().copy());
+        }
         this.needs.load(tag);
         if (tag.contains("DefeatStart")) {
             this.entityData.set(DATA_DEFEAT_START, tag.getLong("DefeatStart"));
@@ -339,7 +357,11 @@ public class SlimeGodEntity extends TamableAnimal {
         // Modo asimilacion: clic derecho del dueno con un arma cuerpo a cuerpo.
         if (this.getAssimPhase() == ASSIM_WAITING && this.isOwnedBy(player) && isMeleeWeapon(stack)) {
             if (!this.level().isClientSide) {
-                this.assimilate(player, stack);
+                if (isTooFragile(stack)) {
+                    player.displayClientMessage(Component.translatable("message.slimegod.assim.fragile"), true);
+                } else {
+                    this.assimilate(player, stack);
+                }
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
@@ -761,36 +783,103 @@ public class SlimeGodEntity extends TamableAnimal {
         }
     }
 
-    /** Se queda el arma. Si ya tenia una, se la devuelve al dueno para que no se pierda. */
+    /** true si al arma le quedan tan pocos usos que no se puede asimilar. */
+    private static boolean isTooFragile(ItemStack stack) {
+        return stack.isDamageableItem() && stack.getMaxDamage() - stack.getDamageValue() <= FRAGILE_USES;
+    }
+
+    /** Se queda el arma para siempre: la guarda en sus memorias y la empieza a usar. */
     private void assimilate(Player player, ItemStack stack) {
         ItemStack weapon = stack.copyWithCount(1);
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        this.returnWeapon(player);
-        this.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+        this.addMemory(weapon);
         this.entityData.set(DATA_ASSIM_ITEM, weapon.copy());
         this.setAssimPhase(ASSIM_PULLING);
         this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 0.7F);
         SlimeManager.saveSnapshot(this);
     }
 
-    private void returnWeapon(Player player) {
-        ItemStack old = this.getMainHandItem().copy();
-        if (old.isEmpty()) {
-            return;
+    // ------------------------------------------------------------------
+    // Memorias
+    // ------------------------------------------------------------------
+
+    /** Las armas guardadas, en orden. */
+    public List<ItemStack> getMemories() {
+        ListTag items = this.entityData.get(DATA_MEMORIES).getList("items", Tag.TAG_COMPOUND);
+        List<ItemStack> result = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            result.add(ItemStack.parseOptional(this.registryAccess(), items.getCompound(i)));
         }
-        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        if (!player.addItem(old) && !old.isEmpty()) {
-            player.drop(old, false);
-        }
+        return result;
     }
 
-    /** Comando: olvida las habilidades y devuelve el arma. */
-    public void resetSkills(Player owner) {
+    /** Posicion del arma en uso, o -1 si no usa ninguna. */
+    public int getActiveMemory() {
+        CompoundTag data = this.entityData.get(DATA_MEMORIES);
+        return data.contains("active") ? data.getInt("active") : -1;
+    }
+
+    public void loadMemories(CompoundTag data) {
+        this.entityData.set(DATA_MEMORIES, data.copy());
+    }
+
+    /** Copia de la lista, con el arma en uso puesta al dia (otros mods pueden haberle cambiado datos). */
+    private ListTag memoryList() {
+        ListTag items = this.entityData.get(DATA_MEMORIES).getList("items", Tag.TAG_COMPOUND).copy();
+        int active = this.getActiveMemory();
+        if (active >= 0 && active < items.size() && !this.getMainHandItem().isEmpty()) {
+            items.set(active, this.getMainHandItem().save(this.registryAccess()));
+        }
+        return items;
+    }
+
+    private void storeMemories(ListTag items, int active) {
+        CompoundTag data = new CompoundTag();
+        data.put("items", items);
+        data.putInt("active", active);
+        this.entityData.set(DATA_MEMORIES, data);
+    }
+
+    private void addMemory(ItemStack weapon) {
+        ListTag items = this.memoryList();
+        items.add(weapon.save(this.registryAccess()));
+        this.storeMemories(items, items.size() - 1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, weapon.copy());
+    }
+
+    /** Boton "Usar" de las memorias. */
+    public void useMemory(int index) {
+        ListTag items = this.memoryList();
+        if (index < 0 || index >= items.size() || !this.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
+            return;
+        }
+        this.storeMemories(items, index);
+        this.setItemSlot(EquipmentSlot.MAINHAND,
+                ItemStack.parseOptional(this.registryAccess(), items.getCompound(index)));
+    }
+
+    /** Boton "Borrar": olvida el arma para siempre. */
+    public void forgetMemory(int index) {
+        ListTag items = this.memoryList();
+        int active = this.getActiveMemory();
+        if (index < 0 || index >= items.size()) {
+            return;
+        }
+        items.remove(index);
+        if (index == active) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        }
+        this.storeMemories(items, index == active ? -1 : index < active ? active - 1 : active);
+    }
+
+    /** Comando: olvida las habilidades. Las memorias se conservan, pero deja de usar el arma. */
+    public void resetSkills() {
         this.setAssimPhase(ASSIM_NONE);
         this.setTarget(null);
-        this.returnWeapon(owner);
+        this.storeMemories(this.memoryList(), -1);
+        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         this.setSkills(0);
     }
 

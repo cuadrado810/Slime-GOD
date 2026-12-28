@@ -216,7 +216,8 @@ public class SkillsScreen extends Screen {
         UiDraw.image(g, SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
         y += 60;
         y = this.paragraph(g, text("skill." + this.skill.key()), x + 8, y, 0xFFFFFFFF) + 4;
-        y = this.paragraph(g, text("skill." + this.skill.key() + ".desc"), x + 8, y, UiDraw.TEXT) + 8;
+        y = this.paragraph(g, text("skill." + this.skill.key() + ".desc"), x + 8, y, UiDraw.TEXT) + 4;
+        y = this.paragraph(g, text("skill." + this.skill.key() + ".warning"), x + 8, y, 0xFFFF8080) + 8;
         y = this.paragraph(g, text("skill.how"), x + 8, y, UiDraw.BORDER) + 2;
         y = this.paragraph(g, text("skill." + this.skill.key() + ".use"), x + 8, y, UiDraw.TEXT);
         g.disableScissor();

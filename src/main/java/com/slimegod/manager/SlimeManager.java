@@ -414,7 +414,7 @@ public final class SlimeManager {
         return new Result(true, "La vida del slime de " + name + " ahora es " + percent + "%.");
     }
 
-    /** /slimegod reiniciar_habilidades: olvida las habilidades y devuelve el arma. */
+    /** /slimegod reiniciar_habilidades: olvida las habilidades (las memorias se conservan). */
     public static Result resetSkills(ServerPlayer target) {
         SlimeGodSavedData.Record record = SlimeGodSavedData.of(target.server).get(target.getUUID());
         String name = target.getGameProfile().getName();
@@ -423,7 +423,7 @@ public final class SlimeManager {
         if (loaded == null) {
             return new Result(false, "El slime de " + name + " tiene que estar en el mundo (no en la cabeza).");
         }
-        loaded.resetSkills(target);
+        loaded.resetSkills();
         saveSnapshot(loaded);
         return new Result(true, "Habilidades del slime de " + name + " reiniciadas.");
     }
@@ -478,6 +478,9 @@ public final class SlimeManager {
         if (snapshot != null && snapshot.contains("HandItems")) {
             fresh.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack
                     .parseOptional(fresh.registryAccess(), snapshot.getList("HandItems", 10).getCompound(0)));
+        }
+        if (snapshot != null && snapshot.contains("SlimeMemories")) {
+            fresh.loadMemories(snapshot.getCompound("SlimeMemories"));
         }
         if (place(player, level, fresh, spot, data, snapshot)) {
             return true;

@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * al que afectan (que debe estar conectado):
  *
  *   /slimegod revivir <jugador>                 salta la espera y empieza ya el reagrupamiento
- *   /slimegod reiniciar_habilidades <jugador>   olvida las habilidades y devuelve el arma
+ *   /slimegod reiniciar_habilidades <jugador>   olvida las habilidades (conserva las memorias)
  *   /slimegod vida <jugador> <0-100>            pone la vida al porcentaje indicado (0 = derrotado)
  *   /slimegod hambre <jugador> <0-100>          pone el hambre al porcentaje indicado
  *   /slimegod afecto <jugador> <0-100>          pone el afecto al porcentaje indicado

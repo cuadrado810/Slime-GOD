@@ -114,3 +114,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Al aprender "Asimilación de espada" pelea como un lobo y los monstruos hostiles lo atacan. Usa daño, encantamientos y velocidad del arma; no gasta durabilidad.
 - Decisiones provisionales (confirmar): al asimilar otra arma se devuelve la anterior; sin desgaste; sin barrido (es exclusivo del jugador).
 - `/slimegod reiniciar_habilidades <jugador>` (devuelve el arma).
+
+## 11. Memorias (entregado, SIN PROBAR)
+- El arma asimilada se pierde para siempre y queda en `Memorias` (botón del cerebro): usar o borrar (con confirmación). Sustituye a la devolución del arma de §10. Habilidad renombrada a "Asimilación de armas".
+- No se asimilan armas a las que les queden 5 usos o menos.
+- `reiniciar_habilidades` conserva las memorias.

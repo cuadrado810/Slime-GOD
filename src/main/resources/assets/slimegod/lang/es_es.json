@@ -40,9 +40,9 @@
   "gui.slimegod.face.4": "Enfadado",
   "gui.slimegod.core_hint": "El núcleo se ve al ser derrotado",
   "gui.slimegod.saved": "¡Guardado!",
-  "gui.slimegod.skill.sword": "Asimilación de espada",
+  "gui.slimegod.skill.sword": "Asimilación de armas",
   "gui.slimegod.skill.sword.desc": "Tu slime asimila tu arma para atacar con sus características.",
-  "gui.slimegod.skill.sword.use": "Dale al slime cualquier arma tuya mientras está en modo asimilación y la asimilará (perderás el arma). Cuando ataque, lo hará con el daño y las propiedades de esa arma, por ejemplo Aspecto ígneo.",
+  "gui.slimegod.skill.sword.use": "Dale al slime un arma cuerpo a cuerpo mientras está en modo asimilación. Cuando ataque, lo hará con su daño y propiedades, por ejemplo Aspecto ígneo. Puedes cambiar de arma en Memorias. No acepta armas con 5 usos o menos.",
   "gui.slimegod.skill.how": "Cómo usar",
   "gui.slimegod.skill.requirements": "Requisitos:",
   "gui.slimegod.skill.none": "Ninguno",
@@ -54,5 +54,14 @@
   "gui.slimegod.assim.what": "¿Qué vas a asimilar?",
   "gui.slimegod.assim.weapons": "Armas",
   "gui.slimegod.assim.locked": "Falta la habilidad",
-  "gui.slimegod.assim.give": "Dale clic derecho con un arma (10 s)"
+  "gui.slimegod.assim.give": "Dale clic derecho con un arma (10 s)",
+  "gui.slimegod.skill.sword.warning": "¡Aviso! Pierdes el arma para siempre.",
+  "gui.slimegod.memories": "Memorias",
+  "gui.slimegod.memories.empty": "Aún no hay armas",
+  "gui.slimegod.memories.use": "Usar",
+  "gui.slimegod.memories.in_use": "En uso",
+  "gui.slimegod.memories.forget": "Borrar",
+  "gui.slimegod.memories.sure": "¿Seguro?",
+  "gui.slimegod.memories.durability": "Durabilidad: %s / %s",
+  "message.slimegod.assim.fragile": "El arma es muy frágil para asimilar"
 }
