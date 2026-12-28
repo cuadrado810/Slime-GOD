@@ -38,6 +38,8 @@ public class SlimeHelmetLayer extends RenderLayer<SlimeGodEntity, SlimeGodModel>
                             EntityRendererProvider.Context context) {
         super(parent);
         this.armor = new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
+        // Por defecto el juego lo trata como de bebe: mas pequeno y un bloque mas abajo.
+        this.armor.young = false;
     }
 
     @Override
