@@ -44,9 +44,7 @@ final class UiDraw {
             for (int col = 0; col < rows[row].length(); col++) {
                 char c = rows[row].charAt(col);
                 if (c != '.') {
-                    int px = x + col * 3 / 2;
-                    int py = y + row * 2;
-                    g.fill(px, py, px + 2, py + 2, c == 'w' ? main : shade);
+                    g.fill(x + col, y + row, x + col + 1, y + row + 1, c == 'w' ? main : shade);
                 }
             }
         }

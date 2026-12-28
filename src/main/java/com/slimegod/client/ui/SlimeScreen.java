@@ -107,31 +107,30 @@ public class SlimeScreen extends Screen {
         return Component.translatable("gui.slimegod." + key);
     }
 
+    /** Cerebro de perfil: w = celeste, s = surcos. */
     private static final String[] BRAIN = {
-            "....ww..ww....", "..wwwwsswwww..", ".wwsswsswsswww", "wwswwwsswwwsww", "wwwwsssswsswww",
-            "wsswwwsswwwwsw", ".wwwsswsswsww.", "..wwwwsswwww..", "......ww......"};
+            "......wwwwwww.......", "....wwswwwswwww.....", "...wswwswswwwsww....", "..wwwsswwwsswwswww..",
+            ".wswwwwsswwwswwwssw.", ".wwsswwwwswsswwwwww.", "wwwwwswwswwwwsswwsww", "wswwwwsswwswwwwsswww",
+            "wwsswwwwwswwsswwwwsw", ".wwwwsssswwwwwwssww.", "..wwwwwwwsssssswww..", "....wwwwwwwwwsssss..",
+            "..........wwswwsww..", "...........wwwwsw...", "............ww......", "............ww......"};
 
-    /** Un slime en miniatura que tiembla y se deforma, como al asimilar. */
+    /** El slime deshaciendose en cubitos (dibujo del usuario): w = cuerpo, k = ojos. */
+    private static final String[] SPLASH = {
+            "........w....", "...ww........", "...w..ww...w.", "....ww.ww..w.", "..wwwwwww.ww.",
+            "....wwwwwww..", "..wwwkwwkw..w", "ww.wwkwwkwww.", "..wwwwwwwww.w", ".w.w.wwwww.w.",
+            "..w.wwww.ww.w", "...w.w..ww...", "......www..w.", ".....w......."};
+
+    /** Icono de asimilacion, con una vibracion muy leve. */
     private void miniSlime(GuiGraphics g, int cx, int cy) {
-        String[] shape = {"...wwww...", "..wwwwww..", ".wwwwwwww.", ".wkwwwwkw.", "wwkwwwwkww", "wwwwwwwwww", ".wwwwwwww."};
-        float time = Util.getMillis() / 1000.0F;
         int color = this.slime.isUndyed() ? 0xFF7FE8FF : 0xFF000000 | this.slime.getColor();
-        float squash = Mth.sin(time * 9.0F) * 0.16F;
         g.pose().pushPose();
-        g.pose().translate(cx, cy + 7, 0);
-        g.pose().scale(1.0F + squash, 1.0F - squash, 1.0F);
-        for (int row = 0; row < shape.length; row++) {
-            for (int col = 0; col < shape[row].length(); col++) {
-                char c = shape[row].charAt(col);
-                if (c == '.') {
-                    continue;
+        g.pose().translate(cx - 13 + Mth.sin(Util.getMillis() / 40.0F) * 0.25F, cy - 14, 0);
+        for (int row = 0; row < SPLASH.length; row++) {
+            for (int col = 0; col < SPLASH[row].length(); col++) {
+                char c = SPLASH[row].charAt(col);
+                if (c != '.') {
+                    g.fill(col * 2, row * 2, col * 2 + 2, row * 2 + 2, c == 'k' ? 0xFF000000 : color);
                 }
-                float dx = Mth.sin(time * 41.0F + row * 2.1F + col * 1.3F) * 0.5F;
-                float dy = Mth.cos(time * 37.0F + row * 1.7F + col * 2.9F) * 0.5F;
-                g.pose().pushPose();
-                g.pose().translate((col - 5) * 2 + dx, (row - 7) * 2 + dy, 0);
-                g.fill(0, 0, 2, 2, c == 'k' ? 0xFF12235A : color);
-                g.pose().popPose();
             }
         }
         g.pose().popPose();
@@ -146,7 +145,7 @@ public class SlimeScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && this.page == Page.MENU) {
             if (this.choosing) {
-                if (this.over(mouseX, mouseY, 198, 122, 24, 24)) {
+                if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && this.over(mouseX, mouseY, 198, 122, 24, 24)) {
                     this.minecraft.setScreen(new MemoriesScreen(this.slime));
                 } else if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && this.over(mouseX, mouseY, 94, 122, 100, 24)) {
                     PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), true));
@@ -157,7 +156,7 @@ public class SlimeScreen extends Screen {
                 }
                 return true;   // con el mini panel abierto no se pulsa lo de debajo
             }
-            if (this.over(mouseX, mouseY, 146, 113, 28, 28)) {
+            if (this.over(mouseX, mouseY, 144, 111, 32, 32)) {
                 if (this.slime.getAssimPhase() == SlimeGodEntity.ASSIM_WAITING) {
                     PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), false));
                 } else {
@@ -172,12 +171,12 @@ public class SlimeScreen extends Screen {
     /** Boton central de asimilacion y su mini panel. */
     private void renderAssimilation(GuiGraphics g, int mouseX, int mouseY) {
         boolean waiting = this.slime.getAssimPhase() == SlimeGodEntity.ASSIM_WAITING;
-        boolean hover = !this.choosing && this.over(mouseX, mouseY, 146, 113, 28, 28);
+        boolean hover = !this.choosing && this.over(mouseX, mouseY, 144, 111, 32, 32);
         g.pose().pushPose();
         g.pose().translate(0.0F, 0.0F, 200.0F);
-        UiDraw.panel(g, this.left + 146, this.top + 113, 28, 28, waiting ? 0xFF1E8C5A : 0xFF2A6FE0,
+        UiDraw.panel(g, this.left + 144, this.top + 111, 32, 32, waiting ? 0xFF1E8C5A : 0xFF2A6FE0,
                 hover ? 0xFFFFFFFF : UiDraw.BORDER);
-        this.miniSlime(g, this.left + 160, this.top + 134);
+        this.miniSlime(g, this.left + 160, this.top + 127);
         g.pose().popPose();
         if (hover) {
             g.renderTooltip(this.font, text(waiting ? "assim.cancel" : "assim.title"), mouseX, mouseY);
@@ -197,13 +196,15 @@ public class SlimeScreen extends Screen {
             g.renderItem(new ItemStack(Items.IRON_SWORD), this.left + 102, this.top + 126);
             g.drawCenteredString(this.font, text("assim.weapons"), this.left + 152, this.top + 130, 0xFFFFFFFF);
         } else {
-            g.drawCenteredString(this.font, text("assim.locked"), this.left + 144, this.top + 130, 0xFFFFB0B0);
+            g.drawCenteredString(this.font, text("assim.locked"), this.left + 160, this.top + 130, 0xFFFFB0B0);
         }
-        boolean brain = this.over(mouseX, mouseY, 198, 122, 24, 24);
-        UiDraw.panel(g, this.left + 198, this.top + 122, 24, 24, 0xFF2A6FE0, brain ? 0xFFFFFFFF : UiDraw.BORDER);
-        UiDraw.pixels(g, BRAIN, this.left + 201, this.top + 126, 0xFFFFB6D5, 0xFFC45C8C);
-        if (brain) {
-            g.renderTooltip(this.font, text("memories"), mouseX, mouseY);
+        if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
+            boolean brain = this.over(mouseX, mouseY, 198, 122, 24, 24);
+            UiDraw.panel(g, this.left + 198, this.top + 122, 24, 24, 0xFF143C8C, brain ? 0xFFFFFFFF : UiDraw.BORDER);
+            UiDraw.pixels(g, BRAIN, this.left + 200, this.top + 126, UiDraw.BORDER, 0xFF1F55B8);
+            if (brain) {
+                g.renderTooltip(this.font, text("memories"), mouseX, mouseY);
+            }
         }
         g.pose().popPose();
     }
