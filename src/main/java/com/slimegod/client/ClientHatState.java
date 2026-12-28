@@ -1,5 +1,6 @@
 package com.slimegod.client;
 
+import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -13,9 +14,12 @@ public final class ClientHatState {
 
     private static final Map<UUID, Integer> FACES = new HashMap<>();
 
+    private static final Map<UUID, ItemStack> HELMETS = new HashMap<>();
+
     private ClientHatState() {}
 
-    public static void set(UUID player, boolean worn, int color, int face) {
+    public static void set(UUID player, boolean worn, int color, int face, ItemStack helmet) {
+        HELMETS.put(player, helmet);
         FACES.put(player, face);
         if (worn) {
             WEARING.put(player, color);
@@ -39,8 +43,14 @@ public final class ClientHatState {
         return FACES.getOrDefault(player, -1);
     }
 
+    /** Casco visible del slime-gorro (vacio si no lleva o esta oculto). */
+    public static ItemStack helmetOf(UUID player) {
+        return HELMETS.getOrDefault(player, ItemStack.EMPTY);
+    }
+
     public static void clear() {
         WEARING.clear();
         FACES.clear();
+        HELMETS.clear();
     }
 }

@@ -141,6 +141,11 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     /** Temblor fuerte de la asimilacion (0 a 1). */
     private float shake;
 
+    /** Altura del casco puesto, en pixeles sobre el suelo. */
+    private static final float HELMET_HEIGHT = 1.0F;
+    /** Donde va el casco en este fotograma (pixeles, y hacia arriba) y cuanto esta girado. */
+    public float helmetX, helmetY = HELMET_HEIGHT, helmetZ, helmetPitch, helmetRoll;
+
     /** Color del tinte (ARGB). Blanco = sin tinte. */
     private int tint = 0xFFFFFFFF;
     /** Si es false, se dibuja sin tinte (lo usa la capa de brillos). */
@@ -343,6 +348,8 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         }
 
         // Cara. Los ojos miran ligeramente hacia donde mira la cabeza (siempre dentro de la cara).
+        this.placeHelmet(defeatElapsed);
+
         float lookX = Mth.clamp(netHeadYaw / 40.0F, -1.0F, 1.0F) * 0.45F;
         float lookY = Mth.clamp(headPitch / 40.0F, -1.0F, 1.0F) * 0.3F;
 
@@ -384,6 +391,48 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
      * El nucleo (morado, 2 x 2 x 2) aparece en el centro al explotar el slime, se queda flotando y
      * moviendose un poco en su sitio durante toda la recuperacion, y se funde al terminar de reagruparse.
      */
+    /** El cubito al que acompana el casco: uno que cae a media distancia. */
+    private static int helmetCube() {
+        for (int i = 0; i < COUNT; i++) {
+            float radius = Mth.sqrt(SCX[i] * SCX[i] + SCZ[i] * SCZ[i]);
+            if (radius > 9.0F && radius < 12.0F) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /** Al ser derrotado el casco sale despedido, cae al suelo y al revivir vuelve como un cubito mas. */
+    private void placeHelmet(float t) {
+        this.helmetX = 0.0F;
+        this.helmetY = HELMET_HEIGHT;
+        this.helmetZ = 0.0F;
+        this.helmetPitch = 0.0F;
+        this.helmetRoll = 0.0F;
+        if (t < 0.0F || this.sim == null) {
+            return;
+        }
+        int k = helmetCube();
+        if (t < Regeneration.COOLDOWN_TICKS) {
+            float restY = HELMET_HEIGHT + this.sim.restOffsetPx(k, this.simEntityY);
+            float vy = VY0[k];
+            float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (HELMET_HEIGHT - restY));
+            float u = Math.min(1.0F, t / ((vy + Mth.sqrt(disc)) / GRAVITY));
+            this.helmetX = SCX[k] * u;
+            this.helmetZ = SCZ[k] * u;
+            this.helmetY = Math.max(restY, HELMET_HEIGHT + vy * t - 0.5F * GRAVITY * t * t);
+            this.helmetPitch = TUMX[k] * (1.0F - u);
+            this.helmetRoll = TUMZ[k] * (1.0F - u) + 0.25F * u;   // queda algo ladeado
+        } else {
+            float u = Math.min(1.0F, (t - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS);
+            float smooth = u * u * (3.0F - 2.0F * u);
+            this.helmetX = this.sim.outX[k] - X[k] * smooth;
+            this.helmetZ = this.sim.outZ[k] - Z[k] * smooth;
+            this.helmetY = this.sim.outY[k] + Mth.lerp(smooth, HELMET_HEIGHT - REST_Y, HELMET_HEIGHT - Y[k]);
+            this.helmetRoll = 0.25F * (1.0F - smooth);
+        }
+    }
+
     private void updateCore(float t, float ageInTicks) {
         if (t < 0.0F) {
             this.core.visible = false;

@@ -68,7 +68,9 @@ public class SlimeEvents {
             boolean worn = record != null && record.mode == SlimeGodSavedData.Mode.HAT;
             int color = worn ? SlimeManager.hatColor(record) : PetColors.DEFAULT_COLOR;
             PacketDistributor.sendToPlayer(player, new HatSyncPayload(player.getUUID(), worn, color,
-                    worn ? SlimeManager.hatFace(record) : -1));
+                    worn ? SlimeManager.hatFace(record) : -1,
+                    worn ? SlimeManager.hatHelmet(record, player.registryAccess())
+                            : net.minecraft.world.item.ItemStack.EMPTY));
         }
     }
 
@@ -80,7 +82,8 @@ public class SlimeEvents {
             if (record != null && record.mode == SlimeGodSavedData.Mode.HAT) {
                 PacketDistributor.sendToPlayer(viewer,
                         new HatSyncPayload(target.getUUID(), true, SlimeManager.hatColor(record),
-                                SlimeManager.hatFace(record)));
+                                SlimeManager.hatFace(record),
+                                SlimeManager.hatHelmet(record, target.registryAccess())));
             }
         }
     }

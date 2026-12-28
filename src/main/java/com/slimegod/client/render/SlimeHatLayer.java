@@ -1,5 +1,8 @@
 package com.slimegod.client.render;
 
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.LivingEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.slimegod.SlimeGodMod;
@@ -33,11 +36,13 @@ public class SlimeHatLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
     private static final float HAT_LIFT = 0.03F;
 
     private final SlimeGodModel model;
+    private final HumanoidModel<LivingEntity> armor;
 
     public SlimeHatLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent,
-                         SlimeGodModel model) {
+                         SlimeGodModel model, ModelPart armorRoot) {
         super(parent);
         this.model = model;
+        this.armor = SlimeHelmetLayer.createArmor(armorRoot);
     }
 
     @Override
@@ -75,6 +80,8 @@ public class SlimeHatLayer extends RenderLayer<AbstractClientPlayer, PlayerModel
             this.model.renderFace(poseStack, bufferSource.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)),
                     packedLight, OverlayTexture.NO_OVERLAY);
         }
+        SlimeHelmetLayer.draw(this.armor, this.model, player, ClientHatState.helmetOf(player.getUUID()),
+                poseStack, bufferSource, packedLight);
         poseStack.popPose();
     }
 }

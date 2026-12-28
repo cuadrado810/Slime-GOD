@@ -1,5 +1,6 @@
 package com.slimegod.client.ui;
 
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import com.slimegod.network.SettingsPayload;
 import net.minecraft.util.Mth;
 import com.slimegod.network.AssimilationPayload;
@@ -300,11 +301,16 @@ public class SlimeScreen extends Screen {
             boolean defeated = this.slime.isDefeated();
             float health = defeated ? 0.0F : this.slime.getHealth();
             float max = this.slime.getMaxHealth();
-            this.bar(g, 78, "health", health / max, Math.round(health) + " / " + Math.round(max), 0xFFE5484D);
-            this.bar(g, 104, "hunger", this.slime.getSyncedHunger() / 100.0F,
+            this.bar(g, 70, "health", health / max, Math.round(health) + " / " + Math.round(max), 0xFFE5484D);
+            this.bar(g, 92, "hunger", this.slime.getSyncedHunger() / 100.0F,
                     Math.round(this.slime.getSyncedHunger()) + "%", 0xFFE89B3C);
-            this.bar(g, 130, "affection", this.slime.getSyncedAffection() / 100.0F,
+            this.bar(g, 114, "affection", this.slime.getSyncedAffection() / 100.0F,
                     Math.round(this.slime.getSyncedAffection()) + "%", 0xFFF06BB0);
+            // Armadura y dureza reales del slime (el x4 del casco ya esta incluido).
+            double armor = this.slime.getAttributeValue(Attributes.ARMOR);
+            double toughness = this.slime.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+            this.bar(g, 136, "armor_points", (float) (armor / 20.0D), Component.translatable(
+                    "gui.slimegod.armor_value", Math.round(armor), Math.round(toughness)).getString(), 0xFFB8C4D8);
         } else if (this.page == Page.SETTINGS) {
             g.drawCenteredString(this.font, text("settings"), this.left + W / 2, this.top + 74, UiDraw.TEXT);
         } else if (this.page != Page.MENU) {

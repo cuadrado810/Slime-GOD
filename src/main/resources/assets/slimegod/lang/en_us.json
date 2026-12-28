@@ -76,5 +76,7 @@
   "message.slimegod.assim.fragile_helmet": "The helmet is too fragile to assimilate",
   "gui.slimegod.armor_shown": "Show armor: Yes",
   "gui.slimegod.armor_hidden": "Show armor: No",
-  "gui.slimegod.memories.unequip": "Unequip"
+  "gui.slimegod.memories.unequip": "Unequip",
+  "gui.slimegod.armor_points": "Armor",
+  "gui.slimegod.armor_value": "%s / 20  (toughness %s)"
 }

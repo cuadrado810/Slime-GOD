@@ -28,7 +28,8 @@ public class ClientSetup {
         for (PlayerSkin.Model skin : event.getSkins()) {
             if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
                 renderer.addLayer(new SlimeHatLayer(renderer,
-                        new SlimeGodModel(event.getEntityModels().bakeLayer(SlimeGodModel.LAYER_LOCATION))));
+                        new SlimeGodModel(event.getEntityModels().bakeLayer(SlimeGodModel.LAYER_LOCATION)),
+                        event.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)));
             }
         }
     }

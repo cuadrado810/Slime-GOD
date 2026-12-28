@@ -128,3 +128,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - "En uso" en Memorias quita el objeto. Con casco, armadura y dureza x4 (no la resistencia al empuje ni los encantamientos).
 - `client/render/SlimeHelmetLayer` dibuja el casco (tintes, adornos, brillo; tamaño ajustable con sus constantes). No se ve con el slime en la cabeza del jugador.
 - Ajustes: "Mostrar armadura: Sí/No" (solo visual).
+
+## 14. Casco: estadísticas, en la cabeza y al morir (entregado, SIN PROBAR)
+- Estadísticas muestra armadura y dureza (con el x4).
+- El casco se ve también en el slime-gorro (viaja en `HatSyncPayload`).
+- Al ser derrotado cae con los cubitos y vuelve al revivir (`SlimeGodModel.placeHelmet`).

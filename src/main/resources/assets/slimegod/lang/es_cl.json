@@ -76,5 +76,7 @@
   "message.slimegod.assim.fragile_helmet": "El casco es muy frágil para asimilar",
   "gui.slimegod.armor_shown": "Mostrar armadura: Sí",
   "gui.slimegod.armor_hidden": "Mostrar armadura: No",
-  "gui.slimegod.memories.unequip": "Quitar"
+  "gui.slimegod.memories.unequip": "Quitar",
+  "gui.slimegod.armor_points": "Armadura",
+  "gui.slimegod.armor_value": "%s / 20  (dureza %s)"
 }
