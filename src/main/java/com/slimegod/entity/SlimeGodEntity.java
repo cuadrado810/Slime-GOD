@@ -711,7 +711,7 @@ public class SlimeGodEntity extends TamableAnimal {
         if (this.getAssimPhase() == ASSIM_PULLING) {
             return box.inflate(5.0D);
         }
-        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(1.6D) : box;
+        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(3.5D) : box;
     }
 
     // ------------------------------------------------------------------

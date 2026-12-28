@@ -129,20 +129,27 @@ final class SwarmSim {
         // Direccion del golpe pasada a los ejes del modelo.
         float dirX = blast ? (float) (Math.cos(angle) * c + Math.sin(angle) * s) : 0.0F;
         float dirZ = blast ? (float) (Math.cos(angle) * s - Math.sin(angle) * c) : 0.0F;
+        java.util.Random random = new java.util.Random();   // cada derrota se esparce distinto
+        float baseAngle = (float) Math.atan2(dirZ, dirX);
         for (int i = 0; i < this.n; i++) {
             float tx = scx[i];
             float tz = scz[i];
-            if (blast) {   // como un monton de arena golpeado: un abanico hacia delante
-                float along = 5.0F + 1.1F * Mth.sqrt(scx[i] * scx[i] + scz[i] * scz[i]);
-                float side = scz[i] * 0.6F;
-                tx = dirX * along - dirZ * side;
-                tz = dirZ * along + dirX * side;
+            if (blast) {   // como un punado de arena golpeado: hacia delante, pero sin forma fija
+                float angle2 = baseAngle + Mth.clamp((float) random.nextGaussian() * 0.55F, -1.7F, 1.7F);
+                float distance = 2.0F + Math.abs((float) random.nextGaussian()) * 11.0F + random.nextFloat() * 5.0F;
+                if (random.nextFloat() < 0.08F) {   // alguno suelto que sale mucho mas lejos
+                    distance += 10.0F + random.nextFloat() * 16.0F;
+                }
+                distance = Math.min(distance, 46.0F);
+                tx = Mth.cos(angle2) * distance + (random.nextFloat() - 0.5F) * 4.0F;
+                tz = Mth.sin(angle2) * distance + (random.nextFloat() - 0.5F) * 4.0F;
             }
             this.trace(entity, hx[i], hy[i], hz[i], tx, tz, vy[i], gravity, HALF, this.pathX[i], this.pathZ[i]);
             this.endX[i] = this.pathX[i][STEPS];
             this.endZ[i] = this.pathZ[i][STEPS];
         }
-        this.trace(entity, 0.0F, 4.0F, 0.0F, blast ? dirX * 14.0F : 8.0F, blast ? dirZ * 14.0F : -6.0F,
+        this.trace(entity, 0.0F, 4.0F, 0.0F, blast ? dirX * 14.0F + random.nextFloat() * 8.0F - 4.0F : 8.0F,
+                blast ? dirZ * 14.0F + random.nextFloat() * 8.0F - 4.0F : -6.0F,
                 4.5F, gravity, HELMET_HALF, this.helmetPathX, this.helmetPathZ);
         this.helmetGround = sampleGround(entity, this.helmetPathX[STEPS], this.helmetPathZ[STEPS]);
     }
