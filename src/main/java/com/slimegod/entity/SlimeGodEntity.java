@@ -1,5 +1,9 @@
 package com.slimegod.entity;
 
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ArmorItem;
 import java.util.ArrayList;
 import java.util.List;
@@ -131,6 +135,11 @@ public class SlimeGodEntity extends TamableAnimal {
     public static final int KIND_WEAPON = 0, KIND_HELMET = 1;
     private static final EntityDataAccessor<Integer> DATA_ASSIM_KIND =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    /** Ajuste: si se dibuja la armadura que lleva. */
+    private static final EntityDataAccessor<Boolean> DATA_SHOW_ARMOR =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.BOOLEAN);
+    /** El casco cubre todo el slime: su armadura y dureza se multiplican por 4. */
+    private static final ResourceLocation COVERAGE = ResourceLocation.fromNamespaceAndPath("slimegod", "helmet_coverage");
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
     private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
@@ -232,6 +241,7 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_MEMORIES, new CompoundTag());
         builder.define(DATA_HELMETS, new CompoundTag());
         builder.define(DATA_ASSIM_KIND, KIND_WEAPON);
+        builder.define(DATA_SHOW_ARMOR, true);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -318,6 +328,7 @@ public class SlimeGodEntity extends TamableAnimal {
         tag.putInt("SlimeSkills", this.entityData.get(DATA_SKILLS));
         tag.put("SlimeMemories", this.entityData.get(DATA_MEMORIES).copy());
         tag.put("SlimeHelmets", this.entityData.get(DATA_HELMETS).copy());
+        tag.putBoolean("SlimeShowArmor", this.isArmorShown());
         this.needs.save(tag);
         tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
@@ -337,6 +348,9 @@ public class SlimeGodEntity extends TamableAnimal {
         this.setSkills(tag.getInt("SlimeSkills"));
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         this.setDropChance(EquipmentSlot.HEAD, 0.0F);
+        if (tag.contains("SlimeShowArmor")) {
+            this.setArmorShown(tag.getBoolean("SlimeShowArmor"));
+        }
         if (tag.contains("SlimeHelmets")) {
             this.loadMemories(KIND_HELMET, tag.getCompound("SlimeHelmets"));
         }
@@ -465,6 +479,8 @@ public class SlimeGodEntity extends TamableAnimal {
                 this.setTame(true, false);   // los objetivos "de lobo" exigen que este domesticado
             }
             this.tickAssimilation();
+            this.updateCoverage(Attributes.ARMOR);
+            this.updateCoverage(Attributes.ARMOR_TOUGHNESS);
         }
 
         // Servidor: cada segundo comprueba que sea EL slime activo de su dueno (si no, es un duplicado
@@ -813,6 +829,29 @@ public class SlimeGodEntity extends TamableAnimal {
         return kind == KIND_HELMET ? DATA_HELMETS : DATA_MEMORIES;
     }
 
+    public boolean isArmorShown() {
+        return this.entityData.get(DATA_SHOW_ARMOR);
+    }
+
+    public void setArmorShown(boolean shown) {
+        this.entityData.set(DATA_SHOW_ARMOR, shown);
+    }
+
+    /** Con casco puesto multiplica por 4 (suma un +300%) la defensa; sin casco, lo quita. */
+    private void updateCoverage(Holder<Attribute> attribute) {
+        AttributeInstance instance = this.getAttribute(attribute);
+        if (instance == null) {
+            return;
+        }
+        boolean wearing = !this.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+        if (wearing && !instance.hasModifier(COVERAGE)) {
+            instance.addTransientModifier(new AttributeModifier(COVERAGE, 3.0D,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        } else if (!wearing && instance.hasModifier(COVERAGE)) {
+            instance.removeModifier(COVERAGE);
+        }
+    }
+
     /** Efectos como Espinas gastan la armadura: lo asimilado no se desgasta. */
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -916,6 +955,11 @@ public class SlimeGodEntity extends TamableAnimal {
     public void useMemory(int kind, int index) {
         ListTag items = this.memoryList(kind);
         if (index < 0 || index >= items.size() || !this.hasSkill(skillFor(kind))) {
+            return;
+        }
+        if (index == this.getActiveMemory(kind)) {   // pulsar "En uso": se lo quita
+            this.storeMemories(kind, items, -1);
+            this.setItemSlot(slotFor(kind), ItemStack.EMPTY);
             return;
         }
         this.storeMemories(kind, items, index);

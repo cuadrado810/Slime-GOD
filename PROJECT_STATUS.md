@@ -123,3 +123,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 ## 12. Asimilación de armadura (entregada, SIN PROBAR)
 - Segunda habilidad (`ARMOR_ASSIMILATION`), sin requisitos. Solo cascos; el slime gana defensa y encantamientos; sin desgaste; no admite cascos con 5 usos o menos.
 - Memorias de cascos aparte (cerebro junto a "Armadura"). Pelear sigue dependiendo de la asimilación de armas.
+
+## 13. Casco visible y ajustes (entregado, SIN PROBAR)
+- "En uso" en Memorias quita el objeto. Con casco, armadura y dureza x4 (no la resistencia al empuje ni los encantamientos).
+- `client/render/SlimeHelmetLayer` dibuja el casco (tintes, adornos, brillo; tamaño ajustable con sus constantes). No se ve con el slime en la cabeza del jugador.
+- Ajustes: "Mostrar armadura: Sí/No" (solo visual).

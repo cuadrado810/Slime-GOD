@@ -36,6 +36,7 @@ public class MemoriesScreen extends Screen {
     private boolean confirming;
     private int gridScroll, gridMax, infoScroll, infoMax;
     private int left, top;
+    private int mouseX, mouseY;
 
     /** SlimeGodEntity.KIND_WEAPON o KIND_HELMET. */
     private final int kind;
@@ -106,7 +107,7 @@ public class MemoriesScreen extends Screen {
             double x = mouseX - this.left;
             double y = mouseY - this.top;
             if (this.selected >= 0 && this.slide() >= 0.999F && y >= BUTTON_Y && y < BUTTON_Y + 20) {
-                if (x >= 162 && x < 226 && this.selected != this.slime.getActiveMemory(this.kind)) {
+                if (x >= 162 && x < 226) {   // usar, o quitar si ya esta en uso
                     PacketDistributor.sendToServer(new MemoryPayload(this.slime.getId(), this.kind, this.selected, false));
                     this.confirming = false;
                     return true;
@@ -157,6 +158,8 @@ public class MemoriesScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
+        this.mouseX = mouseX;
+        this.mouseY = mouseY;
         g.drawCenteredString(this.font, this.title, this.left + 160, this.top + 11, 0xFFFFFFFF);
         List<ItemStack> memories = this.slime.getMemories(this.kind);
         if (this.selected >= memories.size()) {
@@ -241,7 +244,10 @@ public class MemoriesScreen extends Screen {
         }
 
         boolean inUse = this.selected == this.slime.getActiveMemory(this.kind);
-        this.button(g, x + 8, inUse ? 0xFF1E8C5A : 0xFF2A6FE0, text(inUse ? "memories.in_use" : "memories.use"));
+        // Con el raton encima, "En uso" pasa a decir "Quitar".
+        boolean over = this.mouseX >= x + 8 && this.mouseX < x + 72
+                && this.mouseY >= this.top + BUTTON_Y && this.mouseY < this.top + BUTTON_Y + 20;
+        this.button(g, x + 8, inUse ? 0xFF1E8C5A : 0xFF2A6FE0, text(inUse ? over ? "memories.unequip" : "memories.in_use" : "memories.use"));
         this.button(g, x + 78, this.confirming ? 0xFFC03A3A : 0xFF7A3A6A,
                 text(this.confirming ? "memories.sure" : "memories.forget"));
     }

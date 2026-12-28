@@ -65,7 +65,7 @@
   "gui.slimegod.memories.durability": "Durabilidad: %s / %s",
   "message.slimegod.assim.fragile": "El arma es muy frágil para asimilar",
   "gui.slimegod.skill.helmet": "Asimilación de armadura",
-  "gui.slimegod.skill.helmet.desc": "Al asimilar una armadura, tu slime adquiere su dureza y sus propiedades.",
+  "gui.slimegod.skill.helmet.desc": "Para imitar a su dueño, tu slime asimila la prenda y moldea su forma para que parezca que la lleva puesta. Se vuelve igual de fuerte por todos lados, así que la defensa de la armadura se cuadruplica.",
   "gui.slimegod.skill.helmet.warning": "¡Aviso! Pierdes el casco para siempre.",
   "gui.slimegod.skill.helmet.use": "Dale al slime un casco mientras está en modo asimilación. Ganará su defensa y sus encantamientos, por ejemplo Protección. Solo admite cascos. Puedes cambiar de casco en Memorias. No acepta cascos con 5 usos o menos.",
   "gui.slimegod.assim.armor": "Armadura",
@@ -73,5 +73,8 @@
   "gui.slimegod.memories.weapons": "Memorias: armas",
   "gui.slimegod.memories.helmets": "Memorias: armadura",
   "gui.slimegod.memories.empty_helmets": "Aún no hay cascos",
-  "message.slimegod.assim.fragile_helmet": "El casco es muy frágil para asimilar"
+  "message.slimegod.assim.fragile_helmet": "El casco es muy frágil para asimilar",
+  "gui.slimegod.armor_shown": "Mostrar armadura: Sí",
+  "gui.slimegod.armor_hidden": "Mostrar armadura: No",
+  "gui.slimegod.memories.unequip": "Quitar"
 }

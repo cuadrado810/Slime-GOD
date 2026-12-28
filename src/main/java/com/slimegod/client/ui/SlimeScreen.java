@@ -1,5 +1,6 @@
 package com.slimegod.client.ui;
 
+import com.slimegod.network.SettingsPayload;
 import net.minecraft.util.Mth;
 import com.slimegod.network.AssimilationPayload;
 import com.slimegod.skill.SlimeSkill;
@@ -28,6 +29,8 @@ public class SlimeScreen extends Screen {
     private boolean renaming;
     /** Mini panel "que vas a asimilar" abierto. */
     private boolean choosing;
+    /** Boton "Mostrar armadura" de Ajustes. */
+    private SlimeButton armorButton;
     private int left;
     private int top;
 
@@ -66,6 +69,12 @@ public class SlimeScreen extends Screen {
             }
         }));
 
+        this.armorButton = null;
+        if (this.page == Page.SETTINGS) {
+            this.armorButton = this.addRenderableWidget(new SlimeButton(this.left + 80, this.top + 96, 160, 20,
+                    this.armorLabel(), -1, false, b -> PacketDistributor.sendToServer(
+                            new SettingsPayload(this.slime.getId(), !this.slime.isArmorShown()))));
+        }
         if (this.page == Page.MENU) {
             this.menuButton(0, 0, "stats", 0, Page.STATS);
             this.menuButton(1, 0, "skills", 1, Page.SKILLS);
@@ -100,6 +109,10 @@ public class SlimeScreen extends Screen {
         PacketDistributor.sendToServer(new RenameSlimePayload(this.slime.getId(), this.nameBox.getValue()));
         this.renaming = false;
         this.rebuildWidgets();
+    }
+
+    private Component armorLabel() {
+        return text(this.slime.isArmorShown() ? "armor_shown" : "armor_hidden");
     }
 
     private static Component text(String key) {
@@ -244,6 +257,9 @@ public class SlimeScreen extends Screen {
     @Override
     public void tick() {
         HoldStill.ping(this.slime);
+        if (this.armorButton != null) {
+            this.armorButton.setMessage(this.armorLabel());
+        }
         if (this.slime.isRemoved() || this.minecraft.player.distanceToSqr(this.slime) > 144.0D) {
             this.onClose();
         }
@@ -289,6 +305,8 @@ public class SlimeScreen extends Screen {
                     Math.round(this.slime.getSyncedHunger()) + "%", 0xFFE89B3C);
             this.bar(g, 130, "affection", this.slime.getSyncedAffection() / 100.0F,
                     Math.round(this.slime.getSyncedAffection()) + "%", 0xFFF06BB0);
+        } else if (this.page == Page.SETTINGS) {
+            g.drawCenteredString(this.font, text("settings"), this.left + W / 2, this.top + 74, UiDraw.TEXT);
         } else if (this.page != Page.MENU) {
             String key = this.page == Page.SKILLS ? "skills" : this.page == Page.CUSTOM ? "custom" : "settings";
             g.drawCenteredString(this.font, text(key), this.left + W / 2, this.top + 98, UiDraw.TEXT);

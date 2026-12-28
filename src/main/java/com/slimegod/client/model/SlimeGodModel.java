@@ -465,6 +465,11 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
     }
 
     /** Color con el que se tinen las piezas (blanco si usa el color original). */
+    /** Coloca el dibujo donde esta el cuerpo, con su misma deformacion. */
+    public void translateToBody(PoseStack poseStack) {
+        this.body.translateAndRotate(poseStack);
+    }
+
     public static int tintFor(int color) {
         return PetColors.isDefault(color) ? 0xFFFFFFFF : (0xFF000000 | lighten(color, 0.22F));
     }

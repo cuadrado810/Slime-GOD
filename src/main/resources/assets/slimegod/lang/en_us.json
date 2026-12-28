@@ -65,7 +65,7 @@
   "gui.slimegod.memories.durability": "Durability: %s / %s",
   "message.slimegod.assim.fragile": "The weapon is too fragile to assimilate",
   "gui.slimegod.skill.helmet": "Armor assimilation",
-  "gui.slimegod.skill.helmet.desc": "By assimilating armor, your slime gains its toughness and properties.",
+  "gui.slimegod.skill.helmet.desc": "To imitate its owner, your slime assimilates the piece and molds its shape so it looks like it is wearing it. It becomes equally strong all over, so the armor's defense is quadrupled.",
   "gui.slimegod.skill.helmet.warning": "Warning! You lose the helmet forever.",
   "gui.slimegod.skill.helmet.use": "Give your slime a helmet while it is in assimilation mode. It gains its defense and enchantments, such as Protection. Helmets only. Switch helmets in Memories. Helmets with 5 uses or fewer are rejected.",
   "gui.slimegod.assim.armor": "Armor",
@@ -73,5 +73,8 @@
   "gui.slimegod.memories.weapons": "Memories: weapons",
   "gui.slimegod.memories.helmets": "Memories: armor",
   "gui.slimegod.memories.empty_helmets": "No helmets yet",
-  "message.slimegod.assim.fragile_helmet": "The helmet is too fragile to assimilate"
+  "message.slimegod.assim.fragile_helmet": "The helmet is too fragile to assimilate",
+  "gui.slimegod.armor_shown": "Show armor: Yes",
+  "gui.slimegod.armor_hidden": "Show armor: No",
+  "gui.slimegod.memories.unequip": "Unequip"
 }
