@@ -144,20 +144,31 @@ public class SlimeScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && this.page == Page.MENU) {
             if (this.choosing) {
-                if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && this.over(mouseX, mouseY, 198, 122, 24, 24)) {
-                    this.minecraft.setScreen(new MemoriesScreen(this.slime));
-                } else if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && this.over(mouseX, mouseY, 94, 122, 100, 24)) {
-                    PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), true));
-                    this.minecraft.player.displayClientMessage(text("assim.give"), true);
-                    this.onClose();   // para que puedas darle el arma
-                } else if (!this.over(mouseX, mouseY, 80, 80, 160, 80) || this.over(mouseX, mouseY, 224, 84, 12, 12)) {
+                for (int kind = SlimeGodEntity.KIND_WEAPON; kind <= SlimeGodEntity.KIND_HELMET; kind++) {
+                    int y = 116 + kind * 28;
+                    if (!this.slime.hasSkill(SlimeGodEntity.skillFor(kind))) {
+                        continue;
+                    }
+                    if (this.over(mouseX, mouseY, 198, y, 24, 24)) {
+                        this.minecraft.setScreen(new MemoriesScreen(this.slime, kind));
+                        return true;
+                    }
+                    if (this.over(mouseX, mouseY, 94, y, 100, 24)) {
+                        PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), kind));
+                        this.minecraft.player.displayClientMessage(
+                                text(kind == SlimeGodEntity.KIND_HELMET ? "assim.give_helmet" : "assim.give"), true);
+                        this.onClose();   // para que puedas darselo
+                        return true;
+                    }
+                }
+                if (!this.over(mouseX, mouseY, 80, 76, 160, 100) || this.over(mouseX, mouseY, 224, 80, 12, 12)) {
                     this.choosing = false;
                 }
                 return true;   // con el mini panel abierto no se pulsa lo de debajo
             }
             if (this.over(mouseX, mouseY, 144, 111, 32, 32)) {
                 if (this.slime.getAssimPhase() == SlimeGodEntity.ASSIM_WAITING) {
-                    PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), false));
+                    PacketDistributor.sendToServer(new AssimilationPayload(this.slime.getId(), -1));
                 } else {
                     this.choosing = true;
                 }
@@ -185,25 +196,32 @@ public class SlimeScreen extends Screen {
         }
         g.pose().pushPose();
         g.pose().translate(0.0F, 0.0F, 400.0F);
-        UiDraw.panel(g, this.left + 80, this.top + 80, 160, 80, 0xFF143C8C, UiDraw.BORDER);
-        g.drawString(this.font, "x", this.left + 227, this.top + 86, UiDraw.TEXT);
-        g.drawCenteredString(this.font, text("assim.title"), this.left + 160, this.top + 88, 0xFFFFFFFF);
-        g.drawCenteredString(this.font, text("assim.what"), this.left + 160, this.top + 104, UiDraw.TEXT);
-        if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
-            UiDraw.panel(g, this.left + 94, this.top + 122, 100, 24, 0xFF2A6FE0,
-                    this.over(mouseX, mouseY, 94, 122, 100, 24) ? 0xFFFFFFFF : UiDraw.BORDER);
-            g.renderItem(new ItemStack(Items.IRON_SWORD), this.left + 102, this.top + 126);
-            g.drawCenteredString(this.font, text("assim.weapons"), this.left + 152, this.top + 130, 0xFFFFFFFF);
-        } else {
-            g.drawCenteredString(this.font, text("assim.locked"), this.left + 160, this.top + 130, 0xFFFFB0B0);
-        }
-        if (this.slime.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
-            boolean brain = this.over(mouseX, mouseY, 198, 122, 24, 24);
-            UiDraw.panel(g, this.left + 198, this.top + 122, 24, 24, 0xFF143C8C, brain ? 0xFFFFFFFF : UiDraw.BORDER);
-            UiDraw.pixels(g, BRAIN, this.left + 200, this.top + 126, UiDraw.BORDER, 0xFF1F55B8);
+        UiDraw.panel(g, this.left + 80, this.top + 76, 160, 100, 0xFF143C8C, UiDraw.BORDER);
+        g.drawString(this.font, "x", this.left + 227, this.top + 82, UiDraw.TEXT);
+        g.drawCenteredString(this.font, text("assim.title"), this.left + 160, this.top + 84, 0xFFFFFFFF);
+        g.drawCenteredString(this.font, text("assim.what"), this.left + 160, this.top + 99, UiDraw.TEXT);
+        boolean any = false;
+        for (int kind = SlimeGodEntity.KIND_WEAPON; kind <= SlimeGodEntity.KIND_HELMET; kind++) {
+            if (!this.slime.hasSkill(SlimeGodEntity.skillFor(kind))) {
+                continue;
+            }
+            any = true;
+            boolean helmet = kind == SlimeGodEntity.KIND_HELMET;
+            int y = 116 + kind * 28;
+            UiDraw.panel(g, this.left + 94, this.top + y, 100, 24, 0xFF2A6FE0,
+                    this.over(mouseX, mouseY, 94, y, 100, 24) ? 0xFFFFFFFF : UiDraw.BORDER);
+            g.renderItem(new ItemStack(helmet ? Items.IRON_HELMET : Items.IRON_SWORD), this.left + 100, this.top + y + 4);
+            g.drawCenteredString(this.font, text(helmet ? "assim.armor" : "assim.weapons"),
+                    this.left + 154, this.top + y + 8, 0xFFFFFFFF);
+            boolean brain = this.over(mouseX, mouseY, 198, y, 24, 24);
+            UiDraw.panel(g, this.left + 198, this.top + y, 24, 24, 0xFF143C8C, brain ? 0xFFFFFFFF : UiDraw.BORDER);
+            UiDraw.pixels(g, BRAIN, this.left + 200, this.top + y + 4, UiDraw.BORDER, 0xFF1F55B8);
             if (brain) {
                 g.renderTooltip(this.font, text("memories"), mouseX, mouseY);
             }
+        }
+        if (!any) {
+            g.drawCenteredString(this.font, text("assim.locked"), this.left + 160, this.top + 130, 0xFFFFB0B0);
         }
         g.pose().popPose();
     }

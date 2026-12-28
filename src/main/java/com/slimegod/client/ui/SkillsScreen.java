@@ -1,5 +1,7 @@
 package com.slimegod.client.ui;
 
+import java.util.EnumSet;
+import java.util.Set;
 import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.network.LearnSkillPayload;
@@ -22,6 +24,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class SkillsScreen extends Screen {
     private static final ResourceLocation BACKGROUND = SlimeGodMod.id("textures/gui/skills.png");
     private static final ResourceLocation SWORD_ART = SlimeGodMod.id("textures/gui/skill_sword.png");
+    private static final ResourceLocation HELMET_ART = SlimeGodMod.id("textures/gui/skill_helmet.png");
     private static final int W = 320;
     private static final int H = 200;
     private static final int PANEL_W = 150;
@@ -31,7 +34,8 @@ public class SkillsScreen extends Screen {
     private static final int HOLD_TICKS = 60;
 
     private final SlimeGodEntity slime;
-    private final SlimeSkill skill = SlimeSkill.SWORD_ASSIMILATION;
+    /** Habilidad cuya ficha se muestra. */
+    private SlimeSkill skill = SlimeSkill.SWORD_ASSIMILATION;
     private boolean open;
     /** 0 = ficha escondida, 1 = desplegada. */
     private float slideFrom;
@@ -42,7 +46,7 @@ public class SkillsScreen extends Screen {
     /** Ticks que quedan del efecto de "aprendida". */
     private int celebrate;
     /** Ya se envio al servidor, aunque aun no haya llegado la respuesta. */
-    private boolean requested;
+    private final Set<SlimeSkill> requested = EnumSet.noneOf(SlimeSkill.class);
     private int left, top;
 
     SkillsScreen(SlimeGodEntity slime) {
@@ -55,7 +59,11 @@ public class SkillsScreen extends Screen {
     }
 
     private boolean learned() {
-        return this.requested || this.slime.hasSkill(this.skill);
+        return this.learned(this.skill);
+    }
+
+    private boolean learned(SlimeSkill which) {
+        return this.requested.contains(which) || this.slime.hasSkill(which);
     }
 
     @Override
@@ -78,9 +86,19 @@ public class SkillsScreen extends Screen {
         return this.slideFrom + ((this.open ? 1.0F : 0.0F) - this.slideFrom) * eased;
     }
 
-    private boolean overNode(double mouseX, double mouseY) {
-        int cx = this.left + 16 + this.treeWidth(this.slide()) / 2;
-        return Math.abs(mouseX - cx) <= 18 && Math.abs(mouseY - (this.top + 111)) <= 18;
+    /** Centro de cada habilidad: una al lado de la otra (ninguna pide requisitos). */
+    private int nodeX(SlimeSkill which) {
+        return this.left + 16 + this.treeWidth(this.slide()) / 2 + (which.ordinal() == 0 ? -28 : 28);
+    }
+
+    /** Habilidad bajo el raton, o null. */
+    private SlimeSkill nodeAt(double mouseX, double mouseY) {
+        for (SlimeSkill which : SlimeSkill.values()) {
+            if (Math.abs(mouseX - this.nodeX(which)) <= 18 && Math.abs(mouseY - (this.top + 111)) <= 18) {
+                return which;
+            }
+        }
+        return null;
     }
 
     private boolean overButton(double mouseX, double mouseY) {
@@ -92,11 +110,16 @@ public class SkillsScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            if (this.overNode(mouseX, mouseY)) {
-                this.slideFrom = this.slide();
-                this.slideStart = Util.getMillis();
-                this.open = !this.open;
+            SlimeSkill clicked = this.nodeAt(mouseX, mouseY);
+            if (clicked != null) {
+                if (!this.open || clicked == this.skill) {   // abrir o cerrar; otra habilidad solo cambia la ficha
+                    this.slideFrom = this.slide();
+                    this.slideStart = Util.getMillis();
+                    this.open = !this.open;
+                }
+                this.skill = clicked;
                 this.scroll = 0;
+                this.stopHolding();
                 this.play(SoundEvents.SLIME_SQUISH_SMALL, 1.4F);
                 return true;
             }
@@ -154,7 +177,7 @@ public class SkillsScreen extends Screen {
             this.holdTicks++;
             if (Util.getMillis() - this.holdStart >= HOLD_TICKS * 50L) {
                 PacketDistributor.sendToServer(new LearnSkillPayload(this.slime.getId(), this.skill.ordinal()));
-                this.requested = true;
+                this.requested.add(this.skill);
                 this.celebrate = 30;
                 this.play(SoundEvents.PLAYER_LEVELUP, 1.0F);
                 this.stopHolding();
@@ -185,15 +208,19 @@ public class SkillsScreen extends Screen {
         // Arbol: de momento una sola habilidad en el centro.
         int treeW = this.treeWidth(p);
         UiDraw.panel(g, this.left + 16, this.top + 32, treeW, 158, 0xF0122E6E, UiDraw.BORDER);
-        int cx = this.left + 16 + treeW / 2;
         int cy = this.top + 111;
-        int border = this.learned() ? 0xFF8CFF9B : this.overNode(mouseX, mouseY) || this.open ? 0xFFFFFFFF : UiDraw.BORDER;
-        UiDraw.panel(g, cx - 18, cy - 18, 36, 36, 0xFF1F55B8, border);
-        g.pose().pushPose();
-        g.pose().translate(cx, cy, 0);
-        g.pose().scale(1.75F, 1.75F, 1.0F);
-        g.renderItem(new ItemStack(Items.WOODEN_SWORD), -8, -8);
-        g.pose().popPose();
+        for (SlimeSkill which : SlimeSkill.values()) {
+            int cx = this.nodeX(which);
+            boolean active = this.nodeAt(mouseX, mouseY) == which || this.open && this.skill == which;
+            int border = this.learned(which) ? 0xFF8CFF9B : active ? 0xFFFFFFFF : UiDraw.BORDER;
+            UiDraw.panel(g, cx - 18, cy - 18, 36, 36, active ? 0xFF2A6FE0 : 0xFF1F55B8, border);
+            g.pose().pushPose();
+            g.pose().translate(cx, cy, 0);
+            g.pose().scale(1.75F, 1.75F, 1.0F);
+            g.renderItem(new ItemStack(which == SlimeSkill.ARMOR_ASSIMILATION
+                    ? Items.IRON_HELMET : Items.WOODEN_SWORD), -8, -8);
+            g.pose().popPose();
+        }
 
         if (p > 0.0F) {
             g.enableScissor(this.left + 16, this.top + 32, this.left + 304, this.top + 190);
@@ -214,7 +241,7 @@ public class SkillsScreen extends Screen {
         int viewTop = this.top + VIEW_Y;
         g.enableScissor(x + 4, viewTop, x + PANEL_W - 4, viewTop + VIEW_H);
         int y = viewTop - this.scroll;
-        UiDraw.image(g, SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
+        UiDraw.image(g, this.skill == SlimeSkill.ARMOR_ASSIMILATION ? HELMET_ART : SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
         y += 60;
         y = this.paragraph(g, text("skill." + this.skill.key()), x + 8, y, 0xFFFFFFFF) + 4;
         y = this.paragraph(g, text("skill." + this.skill.key() + ".desc"), x + 8, y, UiDraw.TEXT) + 4;

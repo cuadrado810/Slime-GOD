@@ -5,7 +5,8 @@ package com.slimegod.skill;
  * se programara mas adelante. No cambiar el orden: se guardan por posicion.
  */
 public enum SlimeSkill {
-    SWORD_ASSIMILATION("sword");
+    SWORD_ASSIMILATION("sword"),
+    ARMOR_ASSIMILATION("helmet");
 
     private final String key;
 

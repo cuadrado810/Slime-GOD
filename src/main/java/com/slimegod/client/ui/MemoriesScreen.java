@@ -37,8 +37,13 @@ public class MemoriesScreen extends Screen {
     private int gridScroll, gridMax, infoScroll, infoMax;
     private int left, top;
 
-    MemoriesScreen(SlimeGodEntity slime) {
-        super(Component.translatable("gui.slimegod.memories"));
+    /** SlimeGodEntity.KIND_WEAPON o KIND_HELMET. */
+    private final int kind;
+
+    MemoriesScreen(SlimeGodEntity slime, int kind) {
+        super(Component.translatable(kind == SlimeGodEntity.KIND_HELMET
+                ? "gui.slimegod.memories.helmets" : "gui.slimegod.memories.weapons"));
+        this.kind = kind;
         this.slime = slime;
     }
 
@@ -83,7 +88,7 @@ public class MemoriesScreen extends Screen {
             return -1;
         }
         int index = (int) (y / SLOT) * this.columns() + (int) (x / SLOT);
-        return index < this.slime.getMemories().size() ? index : -1;
+        return index < this.slime.getMemories(this.kind).size() ? index : -1;
     }
 
     @Override
@@ -101,14 +106,14 @@ public class MemoriesScreen extends Screen {
             double x = mouseX - this.left;
             double y = mouseY - this.top;
             if (this.selected >= 0 && this.slide() >= 0.999F && y >= BUTTON_Y && y < BUTTON_Y + 20) {
-                if (x >= 162 && x < 226 && this.selected != this.slime.getActiveMemory()) {
-                    PacketDistributor.sendToServer(new MemoryPayload(this.slime.getId(), this.selected, false));
+                if (x >= 162 && x < 226 && this.selected != this.slime.getActiveMemory(this.kind)) {
+                    PacketDistributor.sendToServer(new MemoryPayload(this.slime.getId(), this.kind, this.selected, false));
                     this.confirming = false;
                     return true;
                 }
                 if (x >= 232 && x < 296) {
                     if (this.confirming) {   // segundo clic: borrar de verdad
-                        PacketDistributor.sendToServer(new MemoryPayload(this.slime.getId(), this.selected, true));
+                        PacketDistributor.sendToServer(new MemoryPayload(this.slime.getId(), this.kind, this.selected, true));
                         this.selected = -1;
                         this.setOpen(false);
                     }
@@ -153,7 +158,7 @@ public class MemoriesScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, this.title, this.left + 160, this.top + 11, 0xFFFFFFFF);
-        List<ItemStack> memories = this.slime.getMemories();
+        List<ItemStack> memories = this.slime.getMemories(this.kind);
         if (this.selected >= memories.size()) {
             this.selected = -1;
             this.setOpen(false);
@@ -167,13 +172,13 @@ public class MemoriesScreen extends Screen {
         for (int i = 0; i < memories.size(); i++) {
             int x = this.left + 24 + i % columns * SLOT;
             int y = this.top + 40 + i / columns * SLOT - this.gridScroll;
-            int border = i == this.slime.getActiveMemory() ? 0xFF8CFF9B : i == this.selected ? 0xFFFFFFFF : UiDraw.BORDER;
+            int border = i == this.slime.getActiveMemory(this.kind) ? 0xFF8CFF9B : i == this.selected ? 0xFFFFFFFF : UiDraw.BORDER;
             UiDraw.panel(g, x, y, 30, 30, 0xFF1F55B8, border);
             g.renderItem(memories.get(i), x + 7, y + 7);
         }
         g.disableScissor();
         if (memories.isEmpty()) {
-            g.drawCenteredString(this.font, text("memories.empty"), this.left + 160, this.top + 108, UiDraw.TEXT);
+            g.drawCenteredString(this.font, text(this.kind == SlimeGodEntity.KIND_HELMET ? "memories.empty_helmets" : "memories.empty"), this.left + 160, this.top + 108, UiDraw.TEXT);
         }
 
         if (this.selected >= 0) {
@@ -235,7 +240,7 @@ public class MemoriesScreen extends Screen {
             g.fill(x + PANEL_W - 7, thumbY, x + PANEL_W - 5, thumbY + thumb, UiDraw.BORDER);
         }
 
-        boolean inUse = this.selected == this.slime.getActiveMemory();
+        boolean inUse = this.selected == this.slime.getActiveMemory(this.kind);
         this.button(g, x + 8, inUse ? 0xFF1E8C5A : 0xFF2A6FE0, text(inUse ? "memories.in_use" : "memories.use"));
         this.button(g, x + 78, this.confirming ? 0xFFC03A3A : 0xFF7A3A6A,
                 text(this.confirming ? "memories.sure" : "memories.forget"));

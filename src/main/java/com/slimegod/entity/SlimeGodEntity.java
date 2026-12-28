@@ -1,5 +1,6 @@
 package com.slimegod.entity;
 
+import net.minecraft.world.item.ArmorItem;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.nbt.ListTag;
@@ -123,6 +124,13 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Armas asimiladas: {items:[...], active:n}. La activa es la que el slime tiene en la mano. */
     private static final EntityDataAccessor<CompoundTag> DATA_MEMORIES =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Cascos asimilados, con el mismo formato que las armas. El activo es el que lleva puesto. */
+    private static final EntityDataAccessor<CompoundTag> DATA_HELMETS =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    /** Que se esta asimilando (y que tipo de memorias). */
+    public static final int KIND_WEAPON = 0, KIND_HELMET = 1;
+    private static final EntityDataAccessor<Integer> DATA_ASSIM_KIND =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
     private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
@@ -155,7 +163,8 @@ public class SlimeGodEntity extends TamableAnimal {
     public SlimeGodEntity(EntityType<? extends SlimeGodEntity> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
-        this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);   // el arma asimilada nunca se cae sola
+        this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);   // lo asimilado nunca se cae solo
+        this.setDropChance(EquipmentSlot.HEAD, 0.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -221,6 +230,8 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_ASSIM_START, 0L);
         builder.define(DATA_ASSIM_ITEM, ItemStack.EMPTY);
         builder.define(DATA_MEMORIES, new CompoundTag());
+        builder.define(DATA_HELMETS, new CompoundTag());
+        builder.define(DATA_ASSIM_KIND, KIND_WEAPON);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -306,6 +317,7 @@ public class SlimeGodEntity extends TamableAnimal {
         tag.putInt("SlimeFace", this.entityData.get(DATA_FACE));
         tag.putInt("SlimeSkills", this.entityData.get(DATA_SKILLS));
         tag.put("SlimeMemories", this.entityData.get(DATA_MEMORIES).copy());
+        tag.put("SlimeHelmets", this.entityData.get(DATA_HELMETS).copy());
         this.needs.save(tag);
         tag.putLong("DefeatStart", this.entityData.get(DATA_DEFEAT_START));
     }
@@ -324,12 +336,16 @@ public class SlimeGodEntity extends TamableAnimal {
         }
         this.setSkills(tag.getInt("SlimeSkills"));
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        this.setDropChance(EquipmentSlot.HEAD, 0.0F);
+        if (tag.contains("SlimeHelmets")) {
+            this.loadMemories(KIND_HELMET, tag.getCompound("SlimeHelmets"));
+        }
         if (tag.contains("SlimeMemories")) {
-            this.loadMemories(tag.getCompound("SlimeMemories"));
+            this.loadMemories(KIND_WEAPON, tag.getCompound("SlimeMemories"));
         }
         // Slimes de la version anterior: el arma que ya tenian pasa a ser su primera memoria.
-        if (this.getMemories().isEmpty() && !this.getMainHandItem().isEmpty()) {
-            this.addMemory(this.getMainHandItem().copy());
+        if (this.getMemories(KIND_WEAPON).isEmpty() && !this.getMainHandItem().isEmpty()) {
+            this.addMemory(KIND_WEAPON, this.getMainHandItem().copy());
         }
         this.needs.load(tag);
         if (tag.contains("DefeatStart")) {
@@ -357,10 +373,11 @@ public class SlimeGodEntity extends TamableAnimal {
         }
 
         // Modo asimilacion: clic derecho del dueno con un arma cuerpo a cuerpo.
-        if (this.getAssimPhase() == ASSIM_WAITING && this.isOwnedBy(player) && isMeleeWeapon(stack)) {
+        if (this.getAssimPhase() == ASSIM_WAITING && this.isOwnedBy(player) && this.acceptsForAssim(stack)) {
             if (!this.level().isClientSide) {
                 if (isTooFragile(stack)) {
-                    player.displayClientMessage(Component.translatable("message.slimegod.assim.fragile"), true);
+                    player.displayClientMessage(Component.translatable(isHelmet(stack)
+                            ? "message.slimegod.assim.fragile_helmet" : "message.slimegod.assim.fragile"), true);
                 } else {
                     this.assimilate(player, stack);
                 }
@@ -774,15 +791,57 @@ public class SlimeGodEntity extends TamableAnimal {
         this.entityData.set(DATA_ASSIM, phase);
     }
 
-    /** Boton de la interfaz: empezar (true) o cancelar (false). */
-    public void toggleAssimilation(boolean start) {
-        if (start && this.canFight()) {
+    /** Solo cascos (de cualquier mod) como armadura. */
+    public static boolean isHelmet(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(ItemTags.HEAD_ARMOR)
+                || (stack.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot() == EquipmentSlot.HEAD));
+    }
+
+    private boolean acceptsForAssim(ItemStack stack) {
+        return this.entityData.get(DATA_ASSIM_KIND) == KIND_HELMET ? isHelmet(stack) : isMeleeWeapon(stack);
+    }
+
+    public static SlimeSkill skillFor(int kind) {
+        return kind == KIND_HELMET ? SlimeSkill.ARMOR_ASSIMILATION : SlimeSkill.SWORD_ASSIMILATION;
+    }
+
+    private static EquipmentSlot slotFor(int kind) {
+        return kind == KIND_HELMET ? EquipmentSlot.HEAD : EquipmentSlot.MAINHAND;
+    }
+
+    private static EntityDataAccessor<CompoundTag> dataFor(int kind) {
+        return kind == KIND_HELMET ? DATA_HELMETS : DATA_MEMORIES;
+    }
+
+    /** Efectos como Espinas gastan la armadura: lo asimilado no se desgasta. */
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        ItemStack before = this.getItemBySlot(EquipmentSlot.HEAD).copy();
+        boolean hurt = super.hurt(source, amount);
+        if (!this.level().isClientSide && !before.isEmpty()) {
+            ItemStack after = this.getItemBySlot(EquipmentSlot.HEAD);
+            if (after.isEmpty()) {
+                this.setItemSlot(EquipmentSlot.HEAD, before);
+            } else if (after.getDamageValue() != before.getDamageValue()) {
+                after.setDamageValue(before.getDamageValue());
+            }
+        }
+        return hurt;
+    }
+
+    /** Boton de la interfaz: empezar a asimilar (tipo) o cancelar (-1). */
+    public void toggleAssimilation(int kind) {
+        if (kind < 0) {
+            if (this.getAssimPhase() == ASSIM_WAITING) {
+                this.setAssimPhase(ASSIM_CALMING);
+            }
+        } else if (kind <= KIND_HELMET && this.hasSkill(skillFor(kind)) && !this.isDefeated()
+                && this.getAssimPhase() == ASSIM_NONE) {
             this.dropCarriedBall();
             this.setTarget(null);
             this.getNavigation().stop();
+            this.entityData.set(DATA_ASSIM_KIND, kind);
             this.setAssimPhase(ASSIM_WAITING);
-        } else if (!start && this.getAssimPhase() == ASSIM_WAITING) {
-            this.setAssimPhase(ASSIM_CALMING);
         }
     }
 
@@ -797,7 +856,7 @@ public class SlimeGodEntity extends TamableAnimal {
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        this.addMemory(weapon);
+        this.addMemory(this.entityData.get(DATA_ASSIM_KIND), weapon);
         this.entityData.set(DATA_ASSIM_ITEM, weapon.copy());
         this.setAssimPhase(ASSIM_PULLING);
         this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 0.7F);
@@ -808,9 +867,9 @@ public class SlimeGodEntity extends TamableAnimal {
     // Memorias
     // ------------------------------------------------------------------
 
-    /** Las armas guardadas, en orden. */
-    public List<ItemStack> getMemories() {
-        ListTag items = this.entityData.get(DATA_MEMORIES).getList("items", Tag.TAG_COMPOUND);
+    /** Lo guardado de un tipo (armas o cascos), en orden. */
+    public List<ItemStack> getMemories(int kind) {
+        ListTag items = this.entityData.get(dataFor(kind)).getList("items", Tag.TAG_COMPOUND);
         List<ItemStack> result = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
             result.add(ItemStack.parseOptional(this.registryAccess(), items.getCompound(i)));
@@ -818,71 +877,73 @@ public class SlimeGodEntity extends TamableAnimal {
         return result;
     }
 
-    /** Posicion del arma en uso, o -1 si no usa ninguna. */
-    public int getActiveMemory() {
-        CompoundTag data = this.entityData.get(DATA_MEMORIES);
+    /** Posicion de lo que esta en uso, o -1. */
+    public int getActiveMemory(int kind) {
+        CompoundTag data = this.entityData.get(dataFor(kind));
         return data.contains("active") ? data.getInt("active") : -1;
     }
 
-    public void loadMemories(CompoundTag data) {
-        this.entityData.set(DATA_MEMORIES, data.copy());
+    public void loadMemories(int kind, CompoundTag data) {
+        this.entityData.set(dataFor(kind), data.copy());
     }
 
-    /** Copia de la lista, con el arma en uso puesta al dia (otros mods pueden haberle cambiado datos). */
-    private ListTag memoryList() {
-        ListTag items = this.entityData.get(DATA_MEMORIES).getList("items", Tag.TAG_COMPOUND).copy();
-        int active = this.getActiveMemory();
-        if (active >= 0 && active < items.size() && !this.getMainHandItem().isEmpty()) {
-            items.set(active, this.getMainHandItem().save(this.registryAccess()));
+    /** Copia de la lista, con lo que esta en uso puesto al dia (otros mods pueden cambiarle datos). */
+    private ListTag memoryList(int kind) {
+        ListTag items = this.entityData.get(dataFor(kind)).getList("items", Tag.TAG_COMPOUND).copy();
+        int active = this.getActiveMemory(kind);
+        ItemStack worn = this.getItemBySlot(slotFor(kind));
+        if (active >= 0 && active < items.size() && !worn.isEmpty()) {
+            items.set(active, worn.save(this.registryAccess()));
         }
         return items;
     }
 
-    private void storeMemories(ListTag items, int active) {
+    private void storeMemories(int kind, ListTag items, int active) {
         CompoundTag data = new CompoundTag();
         data.put("items", items);
         data.putInt("active", active);
-        this.entityData.set(DATA_MEMORIES, data);
+        this.entityData.set(dataFor(kind), data);
     }
 
-    private void addMemory(ItemStack weapon) {
-        ListTag items = this.memoryList();
-        items.add(weapon.save(this.registryAccess()));
-        this.storeMemories(items, items.size() - 1);
-        this.setItemSlot(EquipmentSlot.MAINHAND, weapon.copy());
+    private void addMemory(int kind, ItemStack item) {
+        ListTag items = this.memoryList(kind);
+        items.add(item.save(this.registryAccess()));
+        this.storeMemories(kind, items, items.size() - 1);
+        this.setItemSlot(slotFor(kind), item.copy());
     }
 
     /** Boton "Usar" de las memorias. */
-    public void useMemory(int index) {
-        ListTag items = this.memoryList();
-        if (index < 0 || index >= items.size() || !this.hasSkill(SlimeSkill.SWORD_ASSIMILATION)) {
+    public void useMemory(int kind, int index) {
+        ListTag items = this.memoryList(kind);
+        if (index < 0 || index >= items.size() || !this.hasSkill(skillFor(kind))) {
             return;
         }
-        this.storeMemories(items, index);
-        this.setItemSlot(EquipmentSlot.MAINHAND,
-                ItemStack.parseOptional(this.registryAccess(), items.getCompound(index)));
+        this.storeMemories(kind, items, index);
+        this.setItemSlot(slotFor(kind), ItemStack.parseOptional(this.registryAccess(), items.getCompound(index)));
     }
 
-    /** Boton "Borrar": olvida el arma para siempre. */
-    public void forgetMemory(int index) {
-        ListTag items = this.memoryList();
-        int active = this.getActiveMemory();
+    /** Boton "Borrar": olvida para siempre. */
+    public void forgetMemory(int kind, int index) {
+        ListTag items = this.memoryList(kind);
+        int active = this.getActiveMemory(kind);
         if (index < 0 || index >= items.size()) {
             return;
         }
         items.remove(index);
         if (index == active) {
-            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            this.setItemSlot(slotFor(kind), ItemStack.EMPTY);
         }
-        this.storeMemories(items, index == active ? -1 : index < active ? active - 1 : active);
+        this.storeMemories(kind, items, index == active ? -1 : index < active ? active - 1 : active);
     }
 
-    /** Comando: olvida las habilidades. Las memorias se conservan, pero deja de usar el arma. */
+    /** Comando: olvida las habilidades. Las memorias se conservan, pero deja de usarlas. */
     public void resetSkills() {
         this.setAssimPhase(ASSIM_NONE);
         this.setTarget(null);
-        this.storeMemories(this.memoryList(), -1);
-        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        for (int kind = KIND_WEAPON; kind <= KIND_HELMET; kind++) {
+            this.storeMemories(kind, this.memoryList(kind), -1);
+            this.setItemSlot(slotFor(kind), ItemStack.EMPTY);
+        }
         this.setSkills(0);
     }
 

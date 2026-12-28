@@ -480,7 +480,15 @@ public final class SlimeManager {
                     .parseOptional(fresh.registryAccess(), snapshot.getList("HandItems", 10).getCompound(0)));
         }
         if (snapshot != null && snapshot.contains("SlimeMemories")) {
-            fresh.loadMemories(snapshot.getCompound("SlimeMemories"));
+            fresh.loadMemories(SlimeGodEntity.KIND_WEAPON, snapshot.getCompound("SlimeMemories"));
+        }
+        if (snapshot != null && snapshot.contains("SlimeHelmets")) {
+            fresh.loadMemories(SlimeGodEntity.KIND_HELMET, snapshot.getCompound("SlimeHelmets"));
+            int helmet = fresh.getActiveMemory(SlimeGodEntity.KIND_HELMET);
+            if (helmet >= 0 && helmet < fresh.getMemories(SlimeGodEntity.KIND_HELMET).size()) {
+                fresh.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                        fresh.getMemories(SlimeGodEntity.KIND_HELMET).get(helmet));
+            }
         }
         if (place(player, level, fresh, spot, data, snapshot)) {
             return true;

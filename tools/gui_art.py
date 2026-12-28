@@ -146,3 +146,24 @@ d.rectangle([16,13,17,17],fill=(18,35,100,255)); d.rectangle([24,13,25,17],fill=
 d.line([(14,10),(19,7)],fill=(240,253,255,255),width=2); d.point((13,13),fill=(240,253,255,255))
 for x,y in [(3,9),(43,7),(45,18),(2,19)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
 a.resize((96,56),0).save(OUT+'skill_sword.png')
+a=Image.new('RGBA',(48,28)); d=ImageDraw.Draw(a)
+rows={5:(19,28),6:(16,31),7:(14,33),8:(13,34),9:(12,35),10:(11,36),11:(11,36),12:(10,37),13:(10,37),14:(9,38),15:(9,38),16:(8,39),17:(8,39),18:(7,40),19:(7,40),20:(6,41),21:(6,41),22:(6,41),23:(7,40),24:(9,38)}
+def jellyc(y): t=(y-5)/19; return (int(135-75*t),int(215-85*t),255,255)
+d.rectangle([8,25,39,26],fill=(30,90,180,150))
+for y,(x0,x1) in rows.items(): d.line([(x0,y),(x1,y)],fill=jellyc(y))
+HELMET=["....ooooo....","..oollllloo..",".olllllllllo.","ollllllllllmo","ollmmmmmmmmmo","ommoooooooomo","ommo.....ommo","ooo.......ooo"]
+COL={'o':(60,60,75),'l':(245,245,250),'m':(175,175,190)}
+for j,row in enumerate(HELMET):
+    for i,ch in enumerate(row):
+        x,y=18+i,6+j
+        if ch in COL and y in rows:
+            base=jellyc(y)
+            d.point((x,y),fill=tuple(int(c*0.75+b*0.25) for c,b in zip(COL[ch],base[:3]))+(255,))
+# borde, velo por delante de la hoja y brillos
+for y,(x0,x1) in rows.items():
+    d.point((x0,y),fill=(205,245,255,255)); d.point((x1,y),fill=(205,245,255,255))
+d.line([(19,5),(28,5)],fill=(215,248,255,255)); d.line([(9,24),(38,24)],fill=(150,225,255,255))
+d.rectangle([16,15,17,19],fill=(18,35,100,255)); d.rectangle([24,15,25,19],fill=(18,35,100,255))
+d.line([(14,10),(19,7)],fill=(240,253,255,255),width=2); d.point((13,13),fill=(240,253,255,255))
+for x,y in [(3,9),(43,7),(45,18),(2,19)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
+a.resize((96,56),0).save(OUT+'skill_helmet.png')
