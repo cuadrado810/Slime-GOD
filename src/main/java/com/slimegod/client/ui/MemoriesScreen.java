@@ -137,6 +137,7 @@ public class MemoriesScreen extends Screen {
 
     @Override
     public void tick() {
+        HoldStill.ping(this.slime);
         if (this.slime.isRemoved() || this.minecraft.player.distanceToSqr(this.slime) > 144.0D) {
             this.onClose();
         }

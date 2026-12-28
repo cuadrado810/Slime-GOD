@@ -143,6 +143,7 @@ public class SkillsScreen extends Screen {
 
     @Override
     public void tick() {
+        HoldStill.ping(this.slime);
         if (this.celebrate > 0) {
             this.celebrate--;
         }

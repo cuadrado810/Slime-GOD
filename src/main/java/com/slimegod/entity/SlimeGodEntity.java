@@ -129,6 +129,8 @@ public class SlimeGodEntity extends TamableAnimal {
             ResourceLocation.fromNamespaceAndPath("c", "tools/melee_weapon"));
     /** Momento del juego a partir del cual puede volver a golpear. */
     private long nextAttackTime;
+    /** Hasta este momento del juego se queda quieto porque su dueno esta mirando la interfaz. */
+    private long stillUntil;
 
     /** Solo cliente: {color, nucleo, cara} que se estan probando en la pantalla de personalizacion. */
     private int[] preview;
@@ -377,6 +379,7 @@ public class SlimeGodEntity extends TamableAnimal {
         // Shift + clic derecho con un palo: abre la interfaz del slime.
         if (stack.is(Items.STICK) && player.isShiftKeyDown() && this.isOwnedBy(player)) {
             if (player instanceof ServerPlayer serverPlayer) {
+                this.holdStill();
                 PacketDistributor.sendToPlayer(serverPlayer, new OpenSlimeScreenPayload(this.getId()));
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
@@ -900,10 +903,18 @@ public class SlimeGodEntity extends TamableAnimal {
         }
     }
 
-    /** Quieto del todo mientras asimila. */
+    /** La interfaz esta abierta: quieto 1 segundo mas (se renueva mientras siga abierta). */
+    public void holdStill() {
+        this.stillUntil = this.level().getGameTime() + 20L;
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+    }
+
+    /** Quieto del todo mientras asimila o mientras miras su interfaz. */
     @Override
     protected boolean isImmobile() {
-        return super.isImmobile() || this.getAssimPhase() != ASSIM_NONE;
+        return super.isImmobile() || this.getAssimPhase() != ASSIM_NONE
+                || this.level().getGameTime() < this.stillUntil;
     }
 
     // ------------------------------------------------------------------

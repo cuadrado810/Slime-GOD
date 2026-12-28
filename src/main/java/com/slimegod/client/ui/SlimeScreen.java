@@ -1,6 +1,5 @@
 package com.slimegod.client.ui;
 
-import net.minecraft.Util;
 import net.minecraft.util.Mth;
 import com.slimegod.network.AssimilationPayload;
 import com.slimegod.skill.SlimeSkill;
@@ -116,24 +115,24 @@ public class SlimeScreen extends Screen {
 
     /** El slime deshaciendose en cubitos (dibujo del usuario): w = cuerpo, k = ojos. */
     private static final String[] SPLASH = {
-            "........w....", "...ww........", "...w..ww...w.", "....ww.ww..w.", "..wwwwwww.ww.",
-            "....wwwwwww..", "..wwwkwwkw..w", "ww.wwkwwkwww.", "..wwwwwwwww.w", ".w.w.wwwww.w.",
-            "..w.wwww.ww.w", "...w.w..ww...", "......www..w.", ".....w......."};
+            ".......w....", "..ww........", "..w..ww...w.", "...ww.ww..w.", ".wwwwwww.ww.",
+            "...wwwwwww..", ".wwwkwwkw..w", "w.wwkwwkwww.", ".wwwwwwwww.w", "w.w.wwwww.w.",
+            ".w.wwww.ww.w", "..w.w..ww...", ".....www..w.", "....w......."};
 
-    /** Icono de asimilacion, con una vibracion muy leve. */
+    /** Icono de asimilacion, quieto y centrado en (cx, cy). */
     private void miniSlime(GuiGraphics g, int cx, int cy) {
         int color = this.slime.isUndyed() ? 0xFF7FE8FF : 0xFF000000 | this.slime.getColor();
-        g.pose().pushPose();
-        g.pose().translate(cx - 13 + Mth.sin(Util.getMillis() / 40.0F) * 0.25F, cy - 14, 0);
+        int x = cx - SPLASH[0].length();   // cada cuadrito mide 2: el ancho total es el doble
+        int y = cy - SPLASH.length;
         for (int row = 0; row < SPLASH.length; row++) {
             for (int col = 0; col < SPLASH[row].length(); col++) {
                 char c = SPLASH[row].charAt(col);
                 if (c != '.') {
-                    g.fill(col * 2, row * 2, col * 2 + 2, row * 2 + 2, c == 'k' ? 0xFF000000 : color);
+                    g.fill(x + col * 2, y + row * 2, x + col * 2 + 2, y + row * 2 + 2,
+                            c == 'k' ? 0xFF000000 : color);
                 }
             }
         }
-        g.pose().popPose();
     }
 
     private boolean over(double mouseX, double mouseY, int x, int y, int w, int h) {
@@ -226,6 +225,7 @@ public class SlimeScreen extends Screen {
 
     @Override
     public void tick() {
+        HoldStill.ping(this.slime);
         if (this.slime.isRemoved() || this.minecraft.player.distanceToSqr(this.slime) > 144.0D) {
             this.onClose();
         }

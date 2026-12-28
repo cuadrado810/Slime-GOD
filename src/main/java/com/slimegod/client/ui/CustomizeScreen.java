@@ -174,6 +174,7 @@ public class CustomizeScreen extends Screen {
 
     @Override
     public void tick() {
+        HoldStill.ping(this.slime);
         if (this.savedTicks > 0) {
             this.savedTicks--;
         }
