@@ -34,6 +34,14 @@ public class SlimeGodRenderer extends MobRenderer<SlimeGodEntity, SlimeGodModel>
     }
 
     /** Derrotado no tiene sombra (solo cubitos en el suelo y el nucleo flotando). */
+    /** Derrotado usa el giro fijado por el servidor, el mismo con el que se calculan los cubitos. */
+    @Override
+    protected void setupRotations(SlimeGodEntity entity, PoseStack poseStack, float bob, float yBodyRot,
+                                  float partialTicks, float scale) {
+        super.setupRotations(entity, poseStack, bob, entity.isDefeated() ? entity.getDefeatYaw() : yBodyRot,
+                partialTicks, scale);
+    }
+
     @Override
     public void render(SlimeGodEntity entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {

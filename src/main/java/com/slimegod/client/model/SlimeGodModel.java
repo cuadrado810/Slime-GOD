@@ -309,7 +309,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
                 float hz = z;
                 if (t < Regeneration.COOLDOWN_TICKS) {
                     float restY = REST_Y + this.sim.restOffsetPx(i, this.simEntityY);
-                    float vy = VY0[i];
+                    float vy = VY0[i] * this.sim.lift;
                     float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (hy - restY));
                     float flight = (vy + Mth.sqrt(disc)) / GRAVITY;          // lo que tarda en llegar al suelo
                     float u = Math.min(1.0F, t / flight);
@@ -343,6 +343,11 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
 
             part.x = x;
             part.y = -y;
+            // Derrotado, cada cubito es un pelin distinto en tamano y altura: asi no parpadean al solaparse.
+            float uneven = defeatElapsed < 0.0F ? 0.0F : 1.0F - Mth.clamp(
+                    (defeatElapsed - Regeneration.COOLDOWN_TICKS) / Regeneration.REGROUP_TICKS, 0.0F, 1.0F);
+            part.y -= (i % 41) * 0.006F * uneven;
+            part.xScale = part.yScale = part.zScale = 1.0F - (i % 7) * 0.014F * uneven;
             part.z = z;
         }
 
@@ -400,7 +405,7 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         if (t < 0.0F || this.sim == null) {
             return;
         }
-        float vy = 4.5F;
+        float vy = 4.5F * this.sim.lift;
         float restY = HELMET_HEIGHT + this.sim.helmetOffsetPx(this.simEntityY);
         if (t < Regeneration.COOLDOWN_TICKS) {
             float disc = Math.max(0.0F, vy * vy + 2.0F * GRAVITY * (HELMET_HEIGHT - restY));

@@ -1,5 +1,6 @@
 package com.slimegod.entity;
 
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -144,6 +145,12 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final EntityDataAccessor<Float> DATA_BLAST =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
     public static final float NO_BLAST = 1000.0F;
+    /** Fuerza con la que salen los cubitos, y giro fijo del cuerpo mientras esta derrotado. */
+    private static final EntityDataAccessor<Float> DATA_FORCE =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_DEFEAT_YAW =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
+    private static final float FORCE_SOFT = 1.0F, FORCE_HIT = 2.0F, FORCE_EXPLOSION = 3.5F;
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
     private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
@@ -247,6 +254,8 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_ASSIM_KIND, KIND_WEAPON);
         builder.define(DATA_SHOW_ARMOR, true);
         builder.define(DATA_BLAST, NO_BLAST);
+        builder.define(DATA_FORCE, FORCE_SOFT);
+        builder.define(DATA_DEFEAT_YAW, 0.0F);
         builder.define(DATA_DEFEAT_START, -1L);
         builder.define(DATA_HUNGER, PetNeeds.START_HUNGER);
         builder.define(DATA_AFFECTION, PetNeeds.START_AFFECTION);
@@ -500,6 +509,11 @@ public class SlimeGodEntity extends TamableAnimal {
                 this.frozenYaw = this.yBodyRot;
                 this.yawFrozen = true;
             }
+            if (this.level().isClientSide) {
+                this.frozenYaw = this.getDefeatYaw();   // el mismo giro que usa el servidor
+            } else {
+                this.entityData.set(DATA_DEFEAT_YAW, this.frozenYaw);
+            }
             this.yBodyRot = this.frozenYaw;
             this.yBodyRotO = this.frozenYaw;
             this.setYRot(this.frozenYaw);
@@ -507,7 +521,7 @@ public class SlimeGodEntity extends TamableAnimal {
             this.yHeadRot = this.frozenYaw;
             this.yHeadRotO = this.frozenYaw;
             if (!this.level().isClientSide) {
-                this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+                this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);   // sin saltos por la explosion
             }
         } else {
             this.yawFrozen = false;
@@ -645,6 +659,9 @@ public class SlimeGodEntity extends TamableAnimal {
             return;
         }
         this.entityData.set(DATA_BLAST, this.blastAngle(source));
+        boolean explosion = source.is(DamageTypeTags.IS_EXPLOSION);
+        this.entityData.set(DATA_FORCE, explosion ? FORCE_EXPLOSION
+                : source.getEntity() != null ? FORCE_HIT : FORCE_SOFT);
         this.startDefeat();
     }
 
@@ -652,10 +669,19 @@ public class SlimeGodEntity extends TamableAnimal {
         return this.entityData.get(DATA_BLAST);
     }
 
-    /** Direccion contraria al atacante (o a lo que le golpeo). */
+    public float getBlastForce() {
+        return this.entityData.get(DATA_FORCE);
+    }
+
+    public float getDefeatYaw() {
+        return this.entityData.get(DATA_DEFEAT_YAW);
+    }
+
+    /** Direccion contraria al golpe. En una explosion cuenta donde exploto, no quien la encendio. */
     private float blastAngle(DamageSource source) {
         Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
-        Vec3 from = attacker != null && attacker != this ? attacker.position() : source.getSourcePosition();
+        Vec3 from = !source.is(DamageTypeTags.IS_EXPLOSION) && attacker != null && attacker != this
+                ? attacker.position() : source.getSourcePosition();
         if (from == null) {
             return NO_BLAST;
         }
@@ -670,6 +696,7 @@ public class SlimeGodEntity extends TamableAnimal {
         this.setTarget(null);
         this.frozenYaw = this.yBodyRot;
         this.yawFrozen = true;
+        this.entityData.set(DATA_DEFEAT_YAW, this.frozenYaw);
         this.setHealth(this.getMaxHealth());
         this.getNavigation().stop();
         this.entityData.set(DATA_DEFEAT_START, this.level().getGameTime());
@@ -711,7 +738,7 @@ public class SlimeGodEntity extends TamableAnimal {
         if (this.getAssimPhase() == ASSIM_PULLING) {
             return box.inflate(5.0D);
         }
-        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(3.5D) : box;
+        return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(8.0D) : box;
     }
 
     // ------------------------------------------------------------------

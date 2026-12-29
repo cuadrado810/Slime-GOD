@@ -48,7 +48,7 @@ final class SwarmSim {
     private boolean groundReady;
     private boolean planned;
     /** Trozos en que se divide el vuelo para comprobar choques. */
-    private static final int STEPS = 16;
+    private static final int STEPS = 32;
     /** Medio lado del casco, en bloques (es mucho mas grande que un cubito). */
     private static final double HELMET_HALF = 0.22D;
     /** Camino de cada cubito (pixeles del modelo) y sitio donde acaba. */
@@ -59,6 +59,8 @@ final class SwarmSim {
     final float[] helmetPathX = new float[STEPS + 1];
     final float[] helmetPathZ = new float[STEPS + 1];
     private float helmetGround;
+    /** Multiplica la velocidad hacia arriba: las explosiones lanzan mas alto. */
+    float lift = 1.0F;
     private boolean regroupReady;
     private double originX;
     private double originZ;
@@ -121,42 +123,44 @@ final class SwarmSim {
             return;
         }
         this.planned = true;
-        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double yaw = entity.getDefeatYaw() * (Math.PI / 180.0D);
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         float angle = entity.getBlastAngle();
         boolean blast = angle != SlimeGodEntity.NO_BLAST;
+        float force = entity.getBlastForce();
+        this.lift = force >= 3.0F ? 1.35F : force >= 2.0F ? 1.1F : 1.0F;
         // Direccion del golpe pasada a los ejes del modelo.
         float dirX = blast ? (float) (Math.cos(angle) * c + Math.sin(angle) * s) : 0.0F;
         float dirZ = blast ? (float) (Math.cos(angle) * s - Math.sin(angle) * c) : 0.0F;
         java.util.Random random = new java.util.Random();   // cada derrota se esparce distinto
         float baseAngle = (float) Math.atan2(dirZ, dirX);
         for (int i = 0; i < this.n; i++) {
-            float tx = scx[i];
-            float tz = scz[i];
+            float tx = scx[i] * force;
+            float tz = scz[i] * force;
             if (blast) {   // como un punado de arena golpeado: hacia delante, pero sin forma fija
                 float angle2 = baseAngle + Mth.clamp((float) random.nextGaussian() * 0.55F, -1.7F, 1.7F);
                 float distance = 2.0F + Math.abs((float) random.nextGaussian()) * 11.0F + random.nextFloat() * 5.0F;
                 if (random.nextFloat() < 0.08F) {   // alguno suelto que sale mucho mas lejos
                     distance += 10.0F + random.nextFloat() * 16.0F;
                 }
-                distance = Math.min(distance, 46.0F);
+                distance = Math.min(distance * force, 120.0F);
                 tx = Mth.cos(angle2) * distance + (random.nextFloat() - 0.5F) * 4.0F;
                 tz = Mth.sin(angle2) * distance + (random.nextFloat() - 0.5F) * 4.0F;
             }
-            this.trace(entity, hx[i], hy[i], hz[i], tx, tz, vy[i], gravity, HALF, this.pathX[i], this.pathZ[i]);
+            this.trace(entity, hx[i], hy[i], hz[i], tx, tz, vy[i] * this.lift, gravity, HALF, this.pathX[i], this.pathZ[i]);
             this.endX[i] = this.pathX[i][STEPS];
             this.endZ[i] = this.pathZ[i][STEPS];
         }
-        this.trace(entity, 0.0F, 4.0F, 0.0F, blast ? dirX * 14.0F + random.nextFloat() * 8.0F - 4.0F : 8.0F,
-                blast ? dirZ * 14.0F + random.nextFloat() * 8.0F - 4.0F : -6.0F,
-                4.5F, gravity, HELMET_HALF, this.helmetPathX, this.helmetPathZ);
+        this.trace(entity, 0.0F, 4.0F, 0.0F, blast ? dirX * 14.0F * force + random.nextFloat() * 8.0F - 4.0F : 8.0F,
+                blast ? dirZ * 14.0F * force + random.nextFloat() * 8.0F - 4.0F : -6.0F,
+                4.5F * this.lift, gravity, HELMET_HALF, this.helmetPathX, this.helmetPathZ);
         this.helmetGround = sampleGround(entity, this.helmetPathX[STEPS], this.helmetPathZ[STEPS]);
     }
 
     private void trace(SlimeGodEntity entity, float hx, float hy, float hz, float tx, float tz, float vy,
                        float gravity, double half, float[] outPathX, float[] outPathZ) {
-        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double yaw = entity.getDefeatYaw() * (Math.PI / 180.0D);
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         double ex = entity.getX();
@@ -261,13 +265,17 @@ final class SwarmSim {
 
     /** Altura REAL (mundo) del suelo en el punto (mx, mz) del modelo, usando la forma VISIBLE del bloque. */
     private static float sampleGround(SlimeGodEntity entity, float mx, float mz) {
-        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double yaw = entity.getDefeatYaw() * (Math.PI / 180.0D);
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         double wx = entity.getX() + (mx * c + mz * s) / 16.0D;
         double wz = entity.getZ() + (mx * s - mz * c) / 16.0D;
         Level level = entity.level();
-        Vec3 from = new Vec3(wx, entity.getY() + 2.0D, wz);
+        double startY = entity.getY() + 0.3D;
+        while (startY < entity.getY() + 2.5D && !free(level, wx, startY, wz)) {
+            startY += 0.25D;
+        }
+        Vec3 from = new Vec3(wx, startY, wz);
         Vec3 to = new Vec3(wx, entity.getY() - 16.0D, wz);
         BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
         if (hit.getType() == HitResult.Type.MISS) {
@@ -293,7 +301,7 @@ final class SwarmSim {
      * Resultado en outX/outY/outZ (pixeles del modelo, y hacia arriba desde los pies).
      */
     void stepRegroup(SlimeGodEntity entity, float t, float[] hx, float[] hy, float[] hz, float[] scx, float[] scz) {
-        double yaw = entity.yBodyRot * (Math.PI / 180.0D);
+        double yaw = entity.getDefeatYaw() * (Math.PI / 180.0D);
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         double ex = entity.getX();
