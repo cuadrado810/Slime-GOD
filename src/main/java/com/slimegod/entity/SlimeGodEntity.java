@@ -1,5 +1,6 @@
 package com.slimegod.entity;
 
+import org.joml.Vector3f;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -151,6 +152,25 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final EntityDataAccessor<Float> DATA_DEFEAT_YAW =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.FLOAT);
     private static final float FORCE_SOFT = 1.0F, FORCE_HIT = 2.0F, FORCE_EXPLOSION = 3.5F;
+    // ---- Modo guante (lanza telababa). No se guarda: al volver a entrar el slime esta normal. ----
+    public static final int GLOVE_NONE = 0, GLOVE_ON = 1, GLOVE_RETURNING = 2;
+    public static final int GLOVE_GATHER_TICKS = 20, GLOVE_RETURN_TICKS = 15, GLOVE_HOLD_TICKS = 40;
+    private static final EntityDataAccessor<Integer> DATA_GLOVE =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> DATA_GLOVE_START =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
+    /** Punto donde esta enganchado el cable (si DATA_WEB es true) y momento en que se lanzo. */
+    private static final EntityDataAccessor<Boolean> DATA_WEB =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Vector3f> DATA_WEB_POS =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Long> DATA_WEB_START =
+            SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.LONG);
+    private long holdStart, lastHold;
+    /** Casilla de la barra con la que se activo el guante. */
+    private int gloveSlot;
+    /** Requisito ya cobrado cuya animacion falta por mostrar (al cerrar la interfaz). */
+    private ItemStack pendingAbsorb = ItemStack.EMPTY;
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
     private static final int FRAGILE_USES = 5;
     private static final TagKey<Item> MELEE_WEAPONS = TagKey.create(Registries.ITEM,
@@ -254,6 +274,11 @@ public class SlimeGodEntity extends TamableAnimal {
         builder.define(DATA_ASSIM_KIND, KIND_WEAPON);
         builder.define(DATA_SHOW_ARMOR, true);
         builder.define(DATA_BLAST, NO_BLAST);
+        builder.define(DATA_GLOVE, GLOVE_NONE);
+        builder.define(DATA_GLOVE_START, 0L);
+        builder.define(DATA_WEB, false);
+        builder.define(DATA_WEB_POS, new Vector3f());
+        builder.define(DATA_WEB_START, 0L);
         builder.define(DATA_FORCE, FORCE_SOFT);
         builder.define(DATA_DEFEAT_YAW, 0.0F);
         builder.define(DATA_DEFEAT_START, -1L);
@@ -400,6 +425,16 @@ public class SlimeGodEntity extends TamableAnimal {
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
 
+        // Lanza telababa: dejar pulsado el clic derecho (mano vacia, sin agacharse) 2 segundos.
+        if (hand == InteractionHand.MAIN_HAND && stack.isEmpty() && !player.isShiftKeyDown()
+                && this.isOwnedBy(player) && this.hasSkill(SlimeSkill.WEB_SHOOTER)
+                && this.getAssimPhase() == ASSIM_NONE && this.getGlovePhase() == GLOVE_NONE) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                this.holdForGlove(serverPlayer);
+            }
+            return InteractionResult.CONSUME;
+        }
+
         // Modo asimilacion: clic derecho del dueno con un arma cuerpo a cuerpo.
         if (this.getAssimPhase() == ASSIM_WAITING && this.isOwnedBy(player) && this.acceptsForAssim(stack)) {
             if (!this.level().isClientSide) {
@@ -478,7 +513,7 @@ public class SlimeGodEntity extends TamableAnimal {
             return super.isInvulnerableTo(source);   // /kill lo elimina de verdad (util para pruebas)
         }
         // Es inmune al ahogamiento (decision del usuario) y, mientras se recupera, a todo.
-        if (source.is(DamageTypes.DROWN) || this.isDefeated()) {
+        if (source.is(DamageTypes.DROWN) || this.isDefeated() || this.getGlovePhase() != GLOVE_NONE) {
             return true;
         }
         return super.isInvulnerableTo(source);
@@ -493,6 +528,14 @@ public class SlimeGodEntity extends TamableAnimal {
                 this.setTame(true, false);   // los objetivos "de lobo" exigen que este domesticado
             }
             this.tickAssimilation();
+            this.tickGlove();
+            if (!this.pendingAbsorb.isEmpty() && this.getAssimPhase() == ASSIM_NONE
+                    && this.getGlovePhase() == GLOVE_NONE && this.level().getGameTime() >= this.stillUntil) {
+                this.entityData.set(DATA_ASSIM_ITEM, this.pendingAbsorb);
+                this.pendingAbsorb = ItemStack.EMPTY;
+                this.setAssimPhase(ASSIM_PULLING);
+                this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 0.7F);
+            }
             this.updateCoverage(Attributes.ARMOR);
             this.updateCoverage(Attributes.ARMOR_TOUGHNESS);
         }
@@ -729,14 +772,14 @@ public class SlimeGodEntity extends TamableAnimal {
     // necesita mas margen de dibujo.
     @Override
     public boolean isPushable() {
-        return !this.isDefeated() && super.isPushable();
+        return !this.isDefeated() && this.getGlovePhase() == GLOVE_NONE && super.isPushable();
     }
 
     @Override
     public AABB getBoundingBoxForCulling() {
         AABB box = super.getBoundingBoxForCulling();
-        if (this.getAssimPhase() == ASSIM_PULLING) {
-            return box.inflate(5.0D);
+        if (this.getAssimPhase() == ASSIM_PULLING || this.getGlovePhase() != GLOVE_NONE) {
+            return box.inflate(40.0D);
         }
         return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(8.0D) : box;
     }
@@ -748,7 +791,7 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Sabe pelear (tiene la habilidad) y esta en condiciones de hacerlo. */
     public boolean canFight() {
         return this.hasSkill(SlimeSkill.SWORD_ASSIMILATION) && !this.isDefeated()
-                && this.getAssimPhase() == ASSIM_NONE;
+                && this.getAssimPhase() == ASSIM_NONE && this.getGlovePhase() == GLOVE_NONE;
     }
 
     /** Como el lobo: no ataca creepers ni ghasts, ni a las mascotas de su dueno. */
@@ -766,7 +809,7 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Derrotado, los monstruos dejan de verlo como objetivo. */
     @Override
     public boolean canBeSeenAsEnemy() {
-        return !this.isDefeated() && super.canBeSeenAsEnemy();
+        return !this.isDefeated() && this.getGlovePhase() == GLOVE_NONE && super.canBeSeenAsEnemy();
     }
 
     /**
@@ -952,6 +995,148 @@ public class SlimeGodEntity extends TamableAnimal {
     }
 
     // ------------------------------------------------------------------
+    // Lanza telababa
+    // ------------------------------------------------------------------
+
+    public int getGlovePhase() {
+        return this.entityData.get(DATA_GLOVE);
+    }
+
+    public float getGloveElapsed(float partialTicks) {
+        return Math.max(0.0F, this.level().getGameTime() - this.entityData.get(DATA_GLOVE_START) + partialTicks);
+    }
+
+    /** true cuando ya envuelve la mano y se puede lanzar. */
+    public boolean isGloveReady() {
+        return this.getGlovePhase() == GLOVE_ON && this.getGloveElapsed(0.0F) >= GLOVE_GATHER_TICKS;
+    }
+
+    public boolean isWebAttached() {
+        return this.entityData.get(DATA_WEB);
+    }
+
+    public Vec3 getWebAnchor() {
+        return new Vec3(this.entityData.get(DATA_WEB_POS));
+    }
+
+    public float getWebElapsed(float partialTicks) {
+        return Math.max(0.0F, this.level().getGameTime() - this.entityData.get(DATA_WEB_START) + partialTicks);
+    }
+
+    private void holdForGlove(ServerPlayer player) {
+        long now = this.level().getGameTime();
+        if (now - this.lastHold > 8L) {   // se habia soltado: empieza de nuevo
+            this.holdStart = now;
+        }
+        this.lastHold = now;
+        this.holdStill();
+        int held = (int) (now - this.holdStart);
+        if (held >= GLOVE_HOLD_TICKS) {
+            this.gloveSlot = player.getInventory().selected;
+            this.dropCarriedBall();
+            this.setTarget(null);
+            this.stillUntil = 0L;
+            this.entityData.set(DATA_GLOVE_START, now);
+            this.entityData.set(DATA_GLOVE, GLOVE_ON);
+            this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 1.2F);
+        } else {
+            int bars = held * 10 / GLOVE_HOLD_TICKS + 1;
+            player.displayClientMessage(Component.literal("\u25A0".repeat(bars) + "\u25A1".repeat(10 - bars)), true);
+        }
+    }
+
+    public void stopGlove() {
+        this.entityData.set(DATA_WEB, false);
+        if (this.getGlovePhase() == GLOVE_ON) {
+            this.setNoGravity(false);
+            this.entityData.set(DATA_GLOVE_START, this.level().getGameTime());
+            this.entityData.set(DATA_GLOVE, GLOVE_RETURNING);
+            this.playSound(SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 0.9F);
+        }
+    }
+
+    /** Enganchar (o soltar) el cable. Lo pide el cliente del dueno. */
+    public void setWeb(boolean attached, Vec3 anchor) {
+        if (attached && (!this.isGloveReady() || this.getOwner() == null
+                || this.getOwner().position().distanceTo(anchor) > 40.0D)) {
+            return;
+        }
+        this.entityData.set(DATA_WEB, attached);
+        if (attached) {
+            this.entityData.set(DATA_WEB_POS, anchor.toVector3f());
+            this.entityData.set(DATA_WEB_START, this.level().getGameTime());
+            this.playSound(SoundEvents.SLIME_ATTACK, 0.8F, 1.6F);
+        }
+    }
+
+    private void tickGlove() {
+        int phase = this.getGlovePhase();
+        if (phase == GLOVE_NONE) {
+            if (this.isNoGravity()) {   // por si se guardo el mundo con el guante puesto
+                this.setNoGravity(false);
+            }
+            return;
+        }
+        this.setDeltaMovement(0.0D, phase == GLOVE_ON ? 0.0D : this.getDeltaMovement().y, 0.0D);
+        if (phase == GLOVE_RETURNING) {
+            if (this.getGloveElapsed(0.0F) >= GLOVE_RETURN_TICKS) {
+                this.entityData.set(DATA_GLOVE, GLOVE_NONE);
+            }
+            return;
+        }
+        // Se cancela al cambiar de casilla (o si algo acaba en esa mano), o si el dueno ya no esta.
+        if (!(this.getOwner() instanceof ServerPlayer owner) || !owner.isAlive() || owner.isSpectator()
+                || owner.level() != this.level() || owner.getInventory().selected != this.gloveSlot
+                || !owner.getMainHandItem().isEmpty() || this.distanceToSqr(owner) > 4096.0D) {
+            this.stopGlove();
+            return;
+        }
+        if (this.getGloveElapsed(0.0F) >= GLOVE_GATHER_TICKS) {
+            this.setNoGravity(true);
+            this.setPos(owner.getX(), owner.getY(), owner.getZ());
+        }
+        if (this.isWebAttached()) {
+            owner.resetFallDistance();   // colgado no se acumula dano de caida
+        }
+    }
+
+    @Override
+    public boolean isPickable() {
+        return this.getGlovePhase() == GLOVE_NONE && super.isPickable();
+    }
+
+    @Override
+    protected void pushEntities() {
+        if (this.getGlovePhase() == GLOVE_NONE) {
+            super.pushEntities();
+        }
+    }
+
+    /** Cobra el requisito al momento; la animacion de "tragarselo" se ve al cerrar la interfaz. */
+    public boolean learnWithRequirement(ServerPlayer player, SlimeSkill skill) {
+        if (this.hasSkill(skill)) {
+            return false;
+        }
+        Item required = skill.requirement();
+        if (required != null) {
+            int slot = -1;
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                if (player.getInventory().getItem(i).is(required)) {
+                    slot = i;
+                    break;
+                }
+            }
+            if (slot < 0) {
+                return false;
+            }
+            this.pendingAbsorb = player.getInventory().getItem(slot).copyWithCount(1);
+            player.getInventory().removeItem(slot, 1);
+        }
+        this.learnSkill(skill);
+        return true;
+    }
+
+    // ------------------------------------------------------------------
     // Memorias
     // ------------------------------------------------------------------
 
@@ -1031,6 +1216,8 @@ public class SlimeGodEntity extends TamableAnimal {
 
     /** Comando: olvida las habilidades. Las memorias se conservan, pero deja de usarlas. */
     public void resetSkills() {
+        this.stopGlove();
+        this.pendingAbsorb = ItemStack.EMPTY;
         this.setAssimPhase(ASSIM_NONE);
         this.setTarget(null);
         for (int kind = KIND_WEAPON; kind <= KIND_HELMET; kind++) {
@@ -1067,7 +1254,7 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Quieto del todo mientras asimila o mientras miras su interfaz. */
     @Override
     protected boolean isImmobile() {
-        return super.isImmobile() || this.getAssimPhase() != ASSIM_NONE
+        return super.isImmobile() || this.getAssimPhase() != ASSIM_NONE || this.getGlovePhase() != GLOVE_NONE
                 || this.level().getGameTime() < this.stillUntil;
     }
 

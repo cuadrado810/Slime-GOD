@@ -32,7 +32,7 @@ public record LearnSkillPayload(int entityId, int skill) implements CustomPacket
                     && player.level().getEntity(payload.entityId()) instanceof SlimeGodEntity slime
                     && slime.isOwnedBy(player) && slime.distanceToSqr(player) <= 256.0D
                     && payload.skill() >= 0 && payload.skill() < SlimeSkill.values().length) {
-                slime.learnSkill(SlimeSkill.values()[payload.skill()]);
+                slime.learnWithRequirement(player, SlimeSkill.values()[payload.skill()]);
                 SlimeManager.saveSnapshot(slime);
             }
         });

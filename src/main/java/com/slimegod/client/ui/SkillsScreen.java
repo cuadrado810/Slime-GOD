@@ -25,6 +25,7 @@ public class SkillsScreen extends Screen {
     private static final ResourceLocation BACKGROUND = SlimeGodMod.id("textures/gui/skills.png");
     private static final ResourceLocation SWORD_ART = SlimeGodMod.id("textures/gui/skill_sword.png");
     private static final ResourceLocation HELMET_ART = SlimeGodMod.id("textures/gui/skill_helmet.png");
+    private static final ResourceLocation WEB_ART = SlimeGodMod.id("textures/gui/skill_web.png");
     private static final int W = 320;
     private static final int H = 200;
     private static final int PANEL_W = 150;
@@ -58,6 +59,11 @@ public class SkillsScreen extends Screen {
         return Component.translatable("gui.slimegod." + key);
     }
 
+    private boolean hasRequirement() {
+        return this.skill.requirement() == null
+                || this.minecraft.player.getInventory().contains(new ItemStack(this.skill.requirement()));
+    }
+
     private boolean learned() {
         return this.learned(this.skill);
     }
@@ -88,7 +94,7 @@ public class SkillsScreen extends Screen {
 
     /** Centro de cada habilidad: una al lado de la otra (ninguna pide requisitos). */
     private int nodeX(SlimeSkill which) {
-        return this.left + 16 + this.treeWidth(this.slide()) / 2 + (which.ordinal() == 0 ? -28 : 28);
+        return this.left + 16 + this.treeWidth(this.slide()) / 2 + (which.ordinal() - 1) * 44;
     }
 
     /** Habilidad bajo el raton, o null. */
@@ -123,7 +129,7 @@ public class SkillsScreen extends Screen {
                 this.play(SoundEvents.SLIME_SQUISH_SMALL, 1.4F);
                 return true;
             }
-            if (this.overButton(mouseX, mouseY) && !this.learned()) {
+            if (this.overButton(mouseX, mouseY) && !this.learned() && this.hasRequirement()) {
                 this.holding = true;
                 this.holdStart = Util.getMillis();
                 return true;
@@ -217,8 +223,8 @@ public class SkillsScreen extends Screen {
             g.pose().pushPose();
             g.pose().translate(cx, cy, 0);
             g.pose().scale(1.75F, 1.75F, 1.0F);
-            g.renderItem(new ItemStack(which == SlimeSkill.ARMOR_ASSIMILATION
-                    ? Items.IRON_HELMET : Items.WOODEN_SWORD), -8, -8);
+            g.renderItem(new ItemStack(which == SlimeSkill.WEB_SHOOTER ? Items.COBWEB
+                    : which == SlimeSkill.ARMOR_ASSIMILATION ? Items.IRON_HELMET : Items.WOODEN_SWORD), -8, -8);
             g.pose().popPose();
         }
 
@@ -241,7 +247,8 @@ public class SkillsScreen extends Screen {
         int viewTop = this.top + VIEW_Y;
         g.enableScissor(x + 4, viewTop, x + PANEL_W - 4, viewTop + VIEW_H);
         int y = viewTop - this.scroll;
-        UiDraw.image(g, this.skill == SlimeSkill.ARMOR_ASSIMILATION ? HELMET_ART : SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
+        UiDraw.image(g, this.skill == SlimeSkill.WEB_SHOOTER ? WEB_ART
+                : this.skill == SlimeSkill.ARMOR_ASSIMILATION ? HELMET_ART : SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
         y += 60;
         y = this.paragraph(g, text("skill." + this.skill.key()), x + 8, y, 0xFFFFFFFF) + 4;
         y = this.paragraph(g, text("skill." + this.skill.key() + ".desc"), x + 8, y, UiDraw.TEXT) + 4;
@@ -261,7 +268,18 @@ public class SkillsScreen extends Screen {
 
         g.fill(x + 6, this.top + 143, x + PANEL_W - 6, this.top + 144, UiDraw.BORDER);
         g.drawString(this.font, text("skill.requirements"), x + 8, this.top + 147, UiDraw.TEXT);
-        g.drawString(this.font, text("skill.none"), x + 8, this.top + 156, 0xFF8CFF9B);
+        if (this.skill.requirement() == null) {
+            g.drawString(this.font, text("skill.none"), x + 8, this.top + 156, 0xFF8CFF9B);
+        } else {   // objeto que se gasta: verde si lo llevas encima
+            ItemStack needed = new ItemStack(this.skill.requirement());
+            g.pose().pushPose();
+            g.pose().translate(x + 8, this.top + 155, 0);
+            g.pose().scale(0.65F, 0.65F, 1.0F);
+            g.renderItem(needed, 0, 0);
+            g.pose().popPose();
+            g.drawString(this.font, needed.getHoverName(), x + 22, this.top + 156,
+                    this.learned() || this.hasRequirement() ? 0xFF8CFF9B : 0xFFFF8080);
+        }
         this.renderLearnButton(g, x + 8, this.top + BUTTON_Y, partialTick);
     }
 

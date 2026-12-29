@@ -529,6 +529,14 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         return parts;
     }
 
+    /** Un ojito suelto (negro), para el guante y el enjambre. */
+    public static ModelPart createEyePart() {
+        MeshDefinition mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("e", CubeListBuilder.create().texOffs(0, 0)
+                .addBox(-0.5F, -1.0F, -0.5F, 1.0F, 2.0F, 1.0F), PartPose.ZERO);
+        return LayerDefinition.create(mesh, TEX_W, TEX_H).bakeRoot();
+    }
+
     public void setTintEnabled(boolean enabled) {
         this.tintEnabled = enabled;
     }

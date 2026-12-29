@@ -167,3 +167,20 @@ d.rectangle([16,15,17,19],fill=(18,35,100,255)); d.rectangle([24,15,25,19],fill=
 d.line([(14,10),(19,7)],fill=(240,253,255,255),width=2); d.point((13,13),fill=(240,253,255,255))
 for x,y in [(3,9),(43,7),(45,18),(2,19)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
 a.resize((96,56),0).save(OUT+'skill_helmet.png')
+
+# ---- lanza telababa: mano con el guante de slime lanzando el cable
+a=Image.new('RGBA',(48,28)); d=ImageDraw.Draw(a)
+for i in range(16):                                    # cable hacia la esquina
+    x,y=22+i*1.5,15-i*0.85
+    d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255) if i%2 else (100,190,250,255))
+d.rectangle([43,0,47,3],fill=(190,240,255,255)); d.rectangle([45,4,46,6],fill=(150,230,255,255))
+d.polygon([(0,27),(0,20),(8,15),(13,22),(8,27)],fill=(224,172,140,255))   # brazo
+random.seed(3)
+for x in range(8,24,2):
+    for y in range(11,25,2):
+        if ((x-16)/8.5)**2+((y-18)/7.0)**2<=1.0:
+            c=random.choice([(105,205,255),(80,170,245),(140,225,255),(90,190,235)])
+            d.rectangle([x,y,x+1,y+1],fill=c+(255,))
+d.rectangle([14,15,15,18],fill=(18,35,100,255)); d.rectangle([19,14,20,17],fill=(18,35,100,255))
+for x,y in [(27,20),(6,8),(33,22),(17,6)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
+a.resize((96,56),0).save(OUT+'skill_web.png')

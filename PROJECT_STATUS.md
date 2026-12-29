@@ -136,3 +136,9 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 
 ## 15. Explosión con choques y dirección (entregado, SIN PROBAR)
 - Al ser derrotado, cubitos y casco salen en dirección contraria al golpe y chocan con las paredes (`SwarmSim.plan`). Sin atacante (comando) explota hacia todos lados.
+
+## 16. Lanza telababa (entregada, SIN COMPILAR NI PROBAR)
+- Tercera habilidad (`WEB_SHOOTER`), requisito: 1 telaraña (se cobra al aprender; la animación de tragarla se ve al cerrar la interfaz).
+- Modo guante: mantener clic derecho 2 s sobre el slime con la mano vacía. Se quita al cambiar de casilla. El slime sigue como entidad oculta junto al jugador.
+- Clic derecho lanza el cable (32), Salto colgado impulsa, Agacharse suelta. `client/web/`, `network/WebPayload`.
+- Provisional: sin daño de caída solo mientras cuelga. En servidores conviene `allow-flight=true`.

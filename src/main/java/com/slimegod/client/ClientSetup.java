@@ -30,6 +30,7 @@ public class ClientSetup {
                 renderer.addLayer(new SlimeHatLayer(renderer,
                         new SlimeGodModel(event.getEntityModels().bakeLayer(SlimeGodModel.LAYER_LOCATION)),
                         event.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)));
+                renderer.addLayer(new com.slimegod.client.web.SlimeGloveLayer(renderer));
             }
         }
     }
