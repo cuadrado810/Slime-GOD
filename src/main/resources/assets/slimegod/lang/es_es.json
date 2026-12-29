@@ -82,5 +82,5 @@
   "gui.slimegod.skill.web": "Lanza telababa",
   "gui.slimegod.skill.web.desc": "Tu slime envuelve tu mano como un guante y dispara cables de baba para que te columpies.",
   "gui.slimegod.skill.web.warning": "Al aprenderla, el slime se queda la telaraña.",
-  "gui.slimegod.skill.web.use": "Con la mano vacía, mantén el clic derecho sobre tu slime 2 segundos. Con el guante puesto, clic derecho lanza el cable a un bloque (32 de alcance). Salto, colgado: sales disparado hacia donde miras. Agacharte lo suelta. Cambiar de casilla quita el guante."
+  "gui.slimegod.skill.web.use": "Con la mano vacía, mantén el clic derecho sobre tu slime 1 segundo. Con el guante puesto, clic derecho lanza el cable a un bloque (64 de alcance). Salto, colgado: sales disparado en diagonal hacia arriba, hacia donde miras. Agacharte lo suelta. Cambiar de casilla quita el guante."
 }

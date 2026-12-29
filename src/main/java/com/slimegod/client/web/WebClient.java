@@ -20,11 +20,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Controles y fisica del lanza telababa (el movimiento del jugador lo manda su propio cliente). */
 @EventBusSubscriber(modid = SlimeGodMod.MOD_ID, value = Dist.CLIENT)
 public final class WebClient {
-    private static final double RANGE = 32.0D;
+    private static final double RANGE = 64.0D;
+    private static final double TOP_SPEED = 3.0D;
     private static Vec3 anchor;
-    private static double length;
+    private static double length, minLength;
     private static SlimeGodEntity glove;
     private static boolean wasUse, wasJump;
+    /** Desde que se usa el cable hasta tocar el suelo se conserva el impulso. */
+    private static boolean momentum;
 
     private WebClient() {}
 
@@ -53,6 +56,7 @@ public final class WebClient {
             shoot(player);
         }
         if (anchor == null) {
+            keepMomentum(player);
             return;
         }
         if (player.isShiftKeyDown() || player.getAbilities().flying || player.isPassenger()
@@ -60,12 +64,29 @@ public final class WebClient {
             release();
             return;
         }
-        if (jumpPressed && !player.onGround()) {   // salto: disparado hacia donde miras
-            player.setDeltaMovement(player.getViewVector(1.0F).scale(1.6D).add(0.0D, 0.25D, 0.0D));
+        if (jumpPressed && !player.onGround()) {   // salto: impulso en diagonal hacia donde miras
+            Vec3 look = player.getViewVector(1.0F);
+            Vec3 forward = new Vec3(look.x, 0.0D, look.z);
+            forward = forward.lengthSqr() < 1.0E-4D
+                    ? Vec3.directionFromRotation(0.0F, player.getYRot()) : forward.normalize();
+            double speed = Math.min(2.8D, player.getDeltaMovement().horizontalDistance() + 1.0D);
+            player.setDeltaMovement(forward.scale(speed).add(0.0D, 1.0D, 0.0D));
             release();
             return;
         }
         swing(player);
+    }
+
+    /** En el aire tras usar el cable casi no se frena, para encadenar un balanceo con otro. */
+    private static void keepMomentum(LocalPlayer player) {
+        if (player.onGround() || player.isInWater() || player.getAbilities().flying || player.isFallFlying()) {
+            momentum = false;
+            return;
+        }
+        if (momentum) {
+            Vec3 velocity = player.getDeltaMovement();
+            player.setDeltaMovement(velocity.x * 1.08D, velocity.y, velocity.z * 1.08D);
+        }
     }
 
     private static void shoot(LocalPlayer player) {
@@ -73,33 +94,47 @@ public final class WebClient {
         player.swing(InteractionHand.MAIN_HAND);
         if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
             anchor = block.getLocation();
-            length = Math.max(2.0D, player.getEyePosition().distanceTo(anchor) - 1.0D);
+            double distance = player.getEyePosition().distanceTo(anchor);
+            length = Math.max(2.0D, distance * 0.9D);
+            minLength = Math.max(2.0D, distance * 0.65D);
+            if (player.onGround()) {   // desde el suelo: saltito para empezar a balancearse
+                Vec3 forward = Vec3.directionFromRotation(0.0F, player.getYRot());
+                player.setDeltaMovement(player.getDeltaMovement().add(forward.scale(0.5D)).add(0.0D, 0.65D, 0.0D));
+            }
+            momentum = true;
             send(true, anchor);
         } else if (anchor != null) {
             release();
         }
     }
 
-    /** Pendulo: el cable no deja alejarse mas que su longitud. */
+    /** Pendulo: el cable no deja alejarse mas que su longitud; ademas va ganando velocidad. */
     private static void swing(LocalPlayer player) {
         Vec3 velocity = player.getDeltaMovement();
         if (!player.onGround() && !player.isInWater()) {
-            // Compensa casi todo el rozamiento del aire para que el balanceo no se apague.
-            velocity = new Vec3(velocity.x * 1.07D, velocity.y, velocity.z * 1.07D);
+            // El juego frena un 9% por tick en el aire: se devuelve todo.
+            velocity = new Vec3(velocity.x / 0.91D, velocity.y / 0.98D - 0.02D, velocity.z / 0.91D);
         }
+        length = Math.max(minLength, length - 0.12D);   // recoge un poco el cable: acelera
         Vec3 chest = player.position().add(0.0D, player.getBbHeight() * 0.75D, 0.0D);
         Vec3 out = chest.subtract(anchor);
         double distance = out.length();
+        Vec3 direction = out.scale(1.0D / Math.max(distance, 1.0E-4D));
         if (distance > length) {
-            Vec3 direction = out.scale(1.0D / distance);
             double outward = velocity.dot(direction);
             if (outward > 0.0D) {   // quita la parte que tira hacia fuera: queda el giro
                 velocity = velocity.subtract(direction.scale(outward));
             }
-            velocity = velocity.subtract(direction.scale(Math.min(0.6D, (distance - length) * 0.2D)));
+            velocity = velocity.subtract(direction.scale(Math.min(0.5D, (distance - length) * 0.2D)));
         }
-        if (velocity.lengthSqr() > 6.25D) {
-            velocity = velocity.normalize().scale(2.5D);
+        // Empuje a lo largo del arco, hacia donde miras (mas fuerte si avanzas).
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 push = look.subtract(direction.scale(look.dot(direction)));
+        if (push.lengthSqr() > 1.0E-4D && !player.onGround()) {
+            velocity = velocity.add(push.normalize().scale(player.input.up ? 0.085D : 0.035D));
+        }
+        if (velocity.lengthSqr() > TOP_SPEED * TOP_SPEED) {
+            velocity = velocity.normalize().scale(TOP_SPEED);
         }
         player.setDeltaMovement(velocity);
         player.resetFallDistance();
@@ -127,10 +162,11 @@ public final class WebClient {
         }
     }
 
-    /** El guante en primera persona. */
+    /** El guante en primera persona (tambien mientras se forma y se deshace). */
     @SubscribeEvent
     public static void onRenderArm(RenderArmEvent event) {
-        if (glove == null || !glove.isGloveReady() || event.getArm() != event.getPlayer().getMainArm()) {
+        SlimeGodEntity shown = shownGlove(event.getPlayer());
+        if (shown == null || event.getArm() != event.getPlayer().getMainArm()) {
             return;
         }
         var pose = event.getPoseStack();
@@ -138,8 +174,48 @@ public final class WebClient {
         pose.pushPose();
         pose.translate(side * -5.0F / 16.0F, 2.0F / 16.0F, 0.0F);
         pose.mulPose(com.mojang.math.Axis.ZP.rotation(side * 0.1F));
-        GloveRender.renderGlove(pose, event.getMultiBufferSource(), glove, event.getArm(), event.getPackedLight(),
+        GloveRender.renderGlove(pose, event.getMultiBufferSource(), shown, event.getArm(), event.getPackedLight(),
                 Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
+        pose.popPose();
+    }
+
+    private static SlimeGodEntity shownGlove(net.minecraft.world.entity.player.Player player) {
+        SlimeGodEntity on = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
+        return on != null ? on : GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_RETURNING);
+    }
+
+    /** Colgado, en primera persona el brazo se estira hacia donde esta enganchado el cable. */
+    @SubscribeEvent
+    public static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || anchor == null || event.getHand() != InteractionHand.MAIN_HAND
+                || !event.getItemStack().isEmpty() || player.isInvisible()
+                || !(mc.getEntityRenderDispatcher().getRenderer(player)
+                        instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)) {
+            return;
+        }
+        event.setCanceled(true);
+        boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        float side = right ? 1.0F : -1.0F;
+        var camera = mc.gameRenderer.getMainCamera();
+        Vec3 to = anchor.subtract(camera.getPosition());
+        org.joml.Vector3f world = new org.joml.Vector3f((float) to.x, (float) to.y, (float) to.z);
+        // Del mundo a los ejes de la camara (x derecha, y arriba, -z al frente).
+        org.joml.Vector3f direction = new org.joml.Vector3f(-world.dot(camera.getLeftVector()),
+                world.dot(camera.getUpVector()), -world.dot(camera.getLookVector()));
+        org.joml.Vector3f shoulder = new org.joml.Vector3f(side * 0.42F, -0.55F, -0.45F);
+        direction.normalize().mul(1.6F).sub(shoulder).normalize();
+        var pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(shoulder.x, shoulder.y, shoulder.z);
+        pose.mulPose(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0.0F, 1.0F, 0.0F), direction));
+        pose.translate(side * 5.0F / 16.0F, -2.0F / 16.0F, 0.0F);
+        if (right) {
+            renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+        } else {
+            renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+        }
         pose.popPose();
     }
 }

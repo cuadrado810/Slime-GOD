@@ -61,36 +61,61 @@ public final class GloveRender {
         eye.render(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(PLAIN)), light, OverlayTexture.NO_OVERLAY);
     }
 
-    /** Guante sobre el brazo. El pose ya esta en las coordenadas del brazo (pixeles / 16). */
+    /** Guante sobre el brazo, hecho de cubitos pequenos. El pose ya esta en coordenadas del brazo. */
     public static void renderGlove(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, HumanoidArm arm,
                                    int light, float partialTicks) {
         bake();
         float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
         float age = slime.tickCount + partialTicks;
-        float pop = Math.min(1.0F, (slime.getGloveElapsed(partialTicks) - SlimeGodEntity.GLOVE_GATHER_TICKS) / 6.0F);
+        // 0 = sin formar, 1 = guante completo. Al volver al slime se deshace igual que se formo.
+        boolean returning = slime.getGlovePhase() == SlimeGodEntity.GLOVE_RETURNING;
+        float u = returning
+                ? 1.0F - slime.getGloveElapsed(partialTicks) / SlimeGodEntity.GLOVE_RETURN_TICKS
+                : slime.getGloveElapsed(partialTicks) / SlimeGodEntity.GLOVE_GATHER_TICKS;
+        u = Math.max(0.0F, Math.min(1.35F, u));
+        float[] ys = {5.9F, 6.65F, 7.4F, 8.15F, 8.9F, 9.65F, 10.25F};
+        float[] xs = {-3.25F, -2.5F, -1.75F, -1.0F, -0.25F, 0.5F, 1.25F};
+        float[] zs = {-2.25F, -1.5F, -0.75F, 0.0F, 0.75F, 1.5F, 2.25F};
         int index = 0;
-        // Cubitos sobre la superficie de la caja de la mano (mas alguno suelto hacia la muneca).
-        for (int y = 3; y <= 10; y++) {
-            for (int x = -3; x <= 1; x++) {
-                for (int z = -2; z <= 2; z++) {
-                    boolean surface = x == -3 || x == 1 || z == -2 || z == 2 || y == 10;
-                    if (!surface || y < 6 && (x + z * 3 + y * 7 & 3) != 0) {
+        for (int iy = 0; iy < ys.length; iy++) {
+            for (int ix = 0; ix < xs.length; ix++) {
+                for (int iz = 0; iz < zs.length; iz++) {
+                    boolean surface = ix == 0 || ix == xs.length - 1 || iz == 0 || iz == zs.length - 1
+                            || iy == ys.length - 1;
+                    // Borde irregular en la muneca.
+                    if (!surface || iy < 2 && (ix * 5 + iz * 3 + iy) % 3 != 0) {
                         continue;
                     }
-                    float wob = (float) Math.sin(age * 0.25F + index * 1.7F) * 0.08F;
-                    float px = x * 1.12F - (x + 1) * 0.05F;
-                    float pz = z * 1.12F;
+                    index++;
+                    // Cada cubito llega en su momento, subiendo en espiral desde la muneca hasta los dedos.
+                    float start = 0.35F + 0.55F * (iy + (index % 5) * 0.2F) / ys.length;
+                    float k = Math.min(1.0F, (u - start) / 0.25F);
+                    if (k <= 0.0F) {
+                        continue;
+                    }
+                    float away = (1.0F - k) * (1.0F - k);
+                    float x = xs[ix];
+                    float z = zs[iz];
+                    float angle = (float) Math.atan2(z, x + 1.0F) + away * 4.0F;
+                    float radius = (float) Math.hypot(x + 1.0F, z) + away * 5.0F;
+                    float wob = (float) Math.sin(age * 0.22F + index * 1.7F) * 0.05F;
+                    float px = -1.0F + (float) Math.cos(angle) * radius + wob;
+                    float pz = (float) Math.sin(angle) * radius + wob;
                     pose.pushPose();
-                    pose.translate(side * (px + wob) / 16.0F, y / 16.0F, (pz + wob) / 16.0F);
-                    cube(pose, buffer, slime, index++, light, pop * (1.0F + (index % 3) * 0.08F));
+                    pose.translate(side * px / 16.0F, (ys[iy] - away * 4.0F) / 16.0F, pz / 16.0F);
+                    cube(pose, buffer, slime, index, light, 0.78F + (index % 4) * 0.04F);
                     pose.popPose();
                 }
             }
         }
+        if (u < 0.85F) {
+            return;
+        }
         // Los ojitos, en la cara de fuera (la que ves en primera persona).
         for (int z = -1; z <= 1; z += 2) {
             pose.pushPose();
-            pose.translate(side * -3.9F / 16.0F, 7.0F / 16.0F, z * 1.1F / 16.0F);
+            pose.translate(side * -3.75F / 16.0F, 8.0F / 16.0F, z * 0.85F / 16.0F);
+            pose.scale(0.7F, 0.75F, 0.7F);
             eyeAt(pose, buffer, light);
             pose.popPose();
         }
@@ -100,64 +125,154 @@ public final class GloveRender {
     public static Vec3 handPosition(Player player, float partialTicks) {
         Minecraft mc = Minecraft.getInstance();
         float side = player.getMainArm() == HumanoidArm.RIGHT ? 1.0F : -1.0F;
+        SlimeGodEntity slime = gloveOf(player, SlimeGodEntity.GLOVE_ON);
+        boolean swinging = slime != null && slime.isWebAttached();
         if (player == mc.player && mc.options.getCameraType().isFirstPerson()) {
             Vec3 look = player.getViewVector(partialTicks);
             Vec3 right = look.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
             Vec3 up = right.cross(look).normalize();
-            return player.getEyePosition(partialTicks).add(look.scale(0.55D)).add(right.scale(0.34D * side))
-                    .subtract(up.scale(0.28D));
+            Vec3 eye = player.getEyePosition(partialTicks);
+            if (swinging) {   // brazo estirado hacia el enganche
+                Vec3 shoulder = eye.add(look.scale(0.35D)).add(right.scale(0.38D * side)).subtract(up.scale(0.5D));
+                return shoulder.add(slime.getWebAnchor().subtract(shoulder).normalize().scale(0.55D));
+            }
+            return eye.add(look.scale(0.55D)).add(right.scale(0.34D * side)).subtract(up.scale(0.28D));
+        }
+        if (swinging) {
+            return SwingPose.raisedHand(player, slime, partialTicks);
         }
         double yaw = Math.toRadians(net.minecraft.util.Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot));
         return player.getPosition(partialTicks).add(-Math.cos(yaw) * 0.36D * side, player.getBbHeight() * 0.42D,
                 -Math.sin(yaw) * 0.36D * side);
     }
 
-    /** Enjambre entre el slime y la mano. u va de 0 (cuerpo del slime) a 1 (mano). origin = pose actual. */
+    /**
+     * Enjambre entre el slime y la mano. u va de 0 (cuerpo del slime) a 1 (mano). Los cubitos viajan en
+     * chorro, enroscandose, y al llegar pasan a formar parte del guante (dejan de dibujarse aqui).
+     */
     public static void renderSwarm(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 body,
                                    Vec3 hand, Vec3 origin, float u, int light) {
         bake();
-        for (int i = 0; i < 70; i++) {
-            // Cada cubito sale un poco despues que el anterior y describe su propio arco.
-            float delay = (i * 37 % 70) / 70.0F * 0.45F;
-            float k = Math.max(0.0F, Math.min(1.0F, (u - delay) / 0.55F));
-            k = k * k * (3.0F - 2.0F * k);
-            double ox = ((i * 13 % 9) - 4) / 16.0D;
-            double oy = (i * 7 % 7) / 16.0D;
-            double oz = ((i * 11 % 9) - 4) / 16.0D;
+        Vec3 along = hand.subtract(body).normalize();
+        Vec3 sideAxis = along.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 upAxis = sideAxis.cross(along).normalize();
+        for (int i = 0; i < 150; i++) {
+            float delay = (i * 89 % 150) / 150.0F * 0.5F;
+            float k = (u - delay) / 0.5F;
+            if (k >= 1.0F) {
+                continue;   // ya llego a la mano
+            }
+            double ox = ((i * 13 % 11) - 5) / 20.0D;
+            double oy = (i * 7 % 9) / 20.0D;
+            double oz = ((i * 11 % 13) - 6) / 24.0D;
             Vec3 from = body.add(ox, oy, oz);
-            Vec3 to = hand.add(ox * 0.3D, oy * 0.3D - 0.06D, oz * 0.3D);
-            Vec3 p = from.lerp(to, k).add(ox * Math.sin(k * Math.PI), Math.sin(k * Math.PI) * (0.25D + oy),
-                    oz * Math.sin(k * Math.PI)).subtract(origin);
+            k = Math.max(0.0F, k);
+            float eased = k * k * (3.0F - 2.0F * k);
+            double swirl = i * 2.4D + eased * 9.0D;
+            double width = Math.sin(eased * Math.PI) * (0.12D + (i % 5) * 0.035D);
+            Vec3 p = from.lerp(hand, eased)
+                    .add(sideAxis.scale(Math.cos(swirl) * width))
+                    .add(upAxis.scale(Math.sin(swirl) * width + Math.sin(eased * Math.PI) * 0.3D))
+                    .subtract(origin);
             pose.pushPose();
             pose.translate(p.x, p.y, p.z);
-            cube(pose, buffer, slime, i, light, 1.0F - 0.5F * k);
+            cube(pose, buffer, slime, i, light, 0.9F - 0.3F * eased);
             pose.popPose();
         }
-        Vec3 face = body.add(0.0D, 0.2D, 0.0D).lerp(hand, u).subtract(origin);
+        if (u > 0.8F) {
+            return;   // los ojos ya estan en el guante
+        }
+        Vec3 face = body.add(0.0D, 0.2D, 0.0D).lerp(hand, u / 0.8F)
+                .add(0.0D, Math.sin(u / 0.8F * Math.PI) * 0.35D, 0.0D).subtract(origin);
+        double yaw = Math.toRadians(slime.getYRot());
         for (int side = -1; side <= 1; side += 2) {
             pose.pushPose();
-            double yaw = Math.toRadians(slime.getYRot());
-            pose.translate(face.x + Math.cos(yaw) * side * 0.09D, face.y, face.z + Math.sin(yaw) * side * 0.09D);
+            double gap = 0.09D * (1.0D - u * 0.7D);
+            pose.translate(face.x + Math.cos(yaw) * side * gap, face.y, face.z + Math.sin(yaw) * side * gap);
             eyeAt(pose, buffer, light);
             pose.popPose();
         }
     }
 
-    /** Cable de cubitos desde la mano hasta el punto de enganche; "extend" (0 a 1) es cuanto ha salido. */
+    /** Barra de baba de a a b (grosor en pixeles). */
+    private static void strand(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 a, Vec3 b,
+                               Vec3 origin, int index, float thickness, int light) {
+        Vec3 d = b.subtract(a);
+        float len = (float) d.length();
+        if (len < 1.0E-3F) {
+            return;
+        }
+        Vec3 middle = a.add(b).scale(0.5D).subtract(origin);
+        boolean plain = PetColors.isDefault(slime.getColor());
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutoutNoCull(plain ? PLAIN : DYED));
+        pose.pushPose();
+        pose.translate(middle.x, middle.y, middle.z);
+        pose.mulPose(new org.joml.Quaternionf().rotationTo(0.0F, 0.0F, 1.0F,
+                (float) d.x / len, (float) d.y / len, (float) d.z / len));
+        pose.scale(thickness, thickness, len * 16.0F);   // el cubito mide 1 pixel: se estira
+        cubes[index % cubes.length].render(pose, consumer, light, OverlayTexture.NO_OVERLAY,
+                SlimeGodModel.tintFor(slime.getColor()));
+        pose.popPose();
+    }
+
+    /** Cable continuo desde la mano; al llegar a la pared se esparce y se queda pegado. */
     public static void renderCable(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 hand,
-                                   Vec3 anchor, Vec3 origin, float extend, int light) {
+                                   Vec3 anchor, Vec3 origin, float elapsed, int light) {
         bake();
+        float extend = Math.min(1.0F, elapsed / 4.0F);
         Vec3 end = hand.lerp(anchor, extend);
-        int count = Math.max(2, (int) (hand.distanceTo(end) * 9.0D));
-        for (int i = 1; i <= count; i++) {
-            float f = i / (float) count;
-            // Ondea mientras sale; ya enganchado queda tenso.
-            double wave = Math.sin(f * 14.0F) * 0.12D * (1.0F - extend);
-            Vec3 p = hand.lerp(end, f).add(wave, wave, 0.0D).subtract(origin);
+        int segments = Math.max(2, (int) Math.ceil(hand.distanceTo(end) / 0.45D));
+        Vec3 previous = hand;
+        for (int i = 1; i <= segments; i++) {
+            float f = i / (float) segments;
+            double wave = Math.sin(f * 18.0F - elapsed * 2.0F) * Math.sin(f * Math.PI) * 0.35D
+                    * Math.max(0.0F, 1.0F - elapsed / 7.0F);
+            Vec3 p = hand.lerp(end, f).add(0.0D, wave, 0.0D);
+            strand(pose, buffer, slime, previous, p, origin, i, 0.9F, light);
+            if (i % 3 == 0) {   // grumitos de baba a lo largo
+                Vec3 q = p.subtract(origin);
+                pose.pushPose();
+                pose.translate(q.x, q.y, q.z);
+                cube(pose, buffer, slime, i + 3, light, 1.4F);
+                pose.popPose();
+            }
+            previous = p;
+        }
+        if (extend >= 1.0F) {
+            splat(pose, buffer, slime, hand, anchor, origin, Math.min(1.0F, (elapsed - 4.0F) / 4.0F), light);
+        }
+    }
+
+    /** La mancha que queda en el bloque: chorretones que se abren sobre la cara golpeada. */
+    private static void splat(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 hand,
+                              Vec3 anchor, Vec3 origin, float spread, int light) {
+        Vec3 beyond = anchor.add(anchor.subtract(hand).normalize().scale(0.3D));
+        var hit = slime.level().clip(new net.minecraft.world.level.ClipContext(hand, beyond,
+                net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, slime));
+        net.minecraft.core.Direction face = hit.getDirection();
+        Vec3 normal = new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
+        Vec3 a = face.getAxis() == net.minecraft.core.Direction.Axis.Y ? new Vec3(1.0D, 0.0D, 0.0D)
+                : new Vec3(0.0D, 1.0D, 0.0D);
+        Vec3 b = normal.cross(a).normalize();
+        Vec3 center = anchor.add(normal.scale(0.02D));
+        float grow = 1.0F - (1.0F - spread) * (1.0F - spread);
+        for (int arm = 0; arm < 8; arm++) {
+            double angle = arm * Math.PI / 4.0D + (arm % 3) * 0.25D;
+            double reach = (0.22D + (arm * 5 % 7) * 0.04D) * grow;
+            Vec3 direction = a.scale(Math.cos(angle)).add(b.scale(Math.sin(angle)));
+            Vec3 tip = center.add(direction.scale(reach));
+            strand(pose, buffer, slime, center, tip, origin, arm, 1.1F, light);
+            Vec3 q = tip.subtract(origin);
             pose.pushPose();
-            pose.translate(p.x, p.y, p.z);
-            cube(pose, buffer, slime, i, light, i == count ? 2.4F : 0.8F);
+            pose.translate(q.x, q.y, q.z);
+            cube(pose, buffer, slime, arm, light, 1.6F);
             pose.popPose();
         }
+        Vec3 q = center.subtract(origin);
+        pose.pushPose();
+        pose.translate(q.x, q.y, q.z);
+        cube(pose, buffer, slime, 1, light, 2.0F + 2.5F * grow);
+        pose.popPose();
     }
 }

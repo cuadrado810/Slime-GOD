@@ -20,7 +20,10 @@ public class SlimeGloveLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
                        float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
                        float netHeadYaw, float headPitch) {
         SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
-        if (slime == null || !slime.isGloveReady() || player.isInvisible()) {
+        if (slime == null) {
+            slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_RETURNING);
+        }
+        if (slime == null || player.isInvisible()) {
             return;
         }
         HumanoidArm arm = player.getMainArm();

@@ -142,3 +142,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Modo guante: mantener clic derecho 2 s sobre el slime con la mano vacía. Se quita al cambiar de casilla. El slime sigue como entidad oculta junto al jugador.
 - Clic derecho lanza el cable (32), Salto colgado impulsa, Agacharse suelta. `client/web/`, `network/WebPayload`.
 - Provisional: sin daño de caída solo mientras cuelga. En servidores conviene `allow-flight=true`.
+
+## 17. Lanza telababa v2 (entregada, SIN PROBAR)
+- Guante de cubitos finos que se forma en la mano; cable continuo con mancha al pegarse; alcance 64; mantener 1 s.
+- Pose de balanceo/vuelo: `mixin/PlayerModelMixin` + `client/web/SwingPose` (`slimegod.mixins.json`, declarado en `neoforge.mods.toml`).
+- Espacio colgado: impulso en diagonal hacia arriba. Conserva el impulso en el aire. Física ajustable en `WebClient.swing`.

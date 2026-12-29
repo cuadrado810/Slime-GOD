@@ -154,7 +154,7 @@ public class SlimeGodEntity extends TamableAnimal {
     private static final float FORCE_SOFT = 1.0F, FORCE_HIT = 2.0F, FORCE_EXPLOSION = 3.5F;
     // ---- Modo guante (lanza telababa). No se guarda: al volver a entrar el slime esta normal. ----
     public static final int GLOVE_NONE = 0, GLOVE_ON = 1, GLOVE_RETURNING = 2;
-    public static final int GLOVE_GATHER_TICKS = 20, GLOVE_RETURN_TICKS = 15, GLOVE_HOLD_TICKS = 40;
+    public static final int GLOVE_GATHER_TICKS = 24, GLOVE_RETURN_TICKS = 18, GLOVE_HOLD_TICKS = 20;
     private static final EntityDataAccessor<Integer> DATA_GLOVE =
             SynchedEntityData.defineId(SlimeGodEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> DATA_GLOVE_START =
@@ -779,7 +779,7 @@ public class SlimeGodEntity extends TamableAnimal {
     public AABB getBoundingBoxForCulling() {
         AABB box = super.getBoundingBoxForCulling();
         if (this.getAssimPhase() == ASSIM_PULLING || this.getGlovePhase() != GLOVE_NONE) {
-            return box.inflate(40.0D);
+            return box.inflate(72.0D);
         }
         return this.entityData.get(DATA_DEFEAT_START) >= 0L ? box.inflate(8.0D) : box;
     }
@@ -1058,7 +1058,7 @@ public class SlimeGodEntity extends TamableAnimal {
     /** Enganchar (o soltar) el cable. Lo pide el cliente del dueno. */
     public void setWeb(boolean attached, Vec3 anchor) {
         if (attached && (!this.isGloveReady() || this.getOwner() == null
-                || this.getOwner().position().distanceTo(anchor) > 40.0D)) {
+                || this.getOwner().position().distanceTo(anchor) > 72.0D)) {
             return;
         }
         this.entityData.set(DATA_WEB, attached);

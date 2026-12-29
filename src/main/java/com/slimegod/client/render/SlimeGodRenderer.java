@@ -75,7 +75,7 @@ public class SlimeGodRenderer extends MobRenderer<SlimeGodEntity, SlimeGodModel>
                     elapsed / SlimeGodEntity.GLOVE_GATHER_TICKS, light);
         } else if (entity.isWebAttached()) {
             GloveRender.renderCable(poseStack, buffer, entity, hand, entity.getWebAnchor(), origin,
-                    Math.min(1.0F, entity.getWebElapsed(partialTicks) / 4.0F), light);
+                    entity.getWebElapsed(partialTicks), light);
         }
         return true;
     }
