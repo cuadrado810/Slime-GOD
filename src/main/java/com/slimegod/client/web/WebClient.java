@@ -49,7 +49,7 @@ public final class WebClient {
         wasUse = use;
         wasJump = jump;
         if (glove == null || mc.screen != null) {
-            anchor = null;
+            release();   // avisa al servidor: si no, seguiria "colgado" y sin dano de caida
             return;
         }
         if (usePressed && glove.isGloveReady() && player.getMainHandItem().isEmpty()) {
@@ -137,7 +137,6 @@ public final class WebClient {
             velocity = velocity.normalize().scale(TOP_SPEED);
         }
         player.setDeltaMovement(velocity);
-        player.resetFallDistance();
     }
 
     private static void release() {

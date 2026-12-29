@@ -16,7 +16,7 @@ public abstract class PlayerModelMixin {
     private void slimegod$swingPose(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
                                     float netHeadYaw, float headPitch, CallbackInfo ci) {
         if (entity instanceof Player player) {
-            SwingPose.apply((PlayerModel<?>) (Object) this, player);
+            SwingPose.apply((PlayerModel<?>) (Object) this, player, ageInTicks);
         }
     }
 }

@@ -33,7 +33,6 @@ public record WebPayload(int entityId, boolean attached, float x, float y, float
             if (context.player() instanceof ServerPlayer player
                     && player.level().getEntity(payload.entityId()) instanceof SlimeGodEntity slime
                     && slime.isOwnedBy(player)) {
-                player.resetFallDistance();
                 slime.setWeb(payload.attached(), new Vec3(payload.x(), payload.y(), payload.z()));
             }
         });

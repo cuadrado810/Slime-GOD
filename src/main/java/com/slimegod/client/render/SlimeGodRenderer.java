@@ -1,6 +1,5 @@
 package com.slimegod.client.render;
 
-import com.slimegod.client.web.GloveRender;
 import net.minecraft.client.renderer.culling.Frustum;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -53,38 +52,11 @@ public class SlimeGodRenderer extends MobRenderer<SlimeGodEntity, SlimeGodModel>
         return entity.getGlovePhase() != SlimeGodEntity.GLOVE_NONE || super.shouldRender(entity, frustum, x, y, z);
     }
 
-    /** Modo guante: enjambre yendo o volviendo, y el cable. Devuelve false si el slime esta normal. */
-    private boolean renderGloveMode(SlimeGodEntity entity, float partialTicks, PoseStack poseStack,
-                                    MultiBufferSource buffer, int light) {
-        int phase = entity.getGlovePhase();
-        if (phase == SlimeGodEntity.GLOVE_NONE) {
-            return false;
-        }
-        Player owner = entity.getOwnerUUID() == null ? null : entity.level().getPlayerByUUID(entity.getOwnerUUID());
-        if (owner == null) {
-            return false;
-        }
-        Vec3 origin = entity.getPosition(partialTicks);
-        Vec3 hand = GloveRender.handPosition(owner, partialTicks);
-        float elapsed = entity.getGloveElapsed(partialTicks);
-        if (phase == SlimeGodEntity.GLOVE_RETURNING) {
-            float u = 1.0F - Math.min(1.0F, elapsed / SlimeGodEntity.GLOVE_RETURN_TICKS);
-            GloveRender.renderSwarm(poseStack, buffer, entity, origin, hand, origin, u, light);
-        } else if (elapsed < SlimeGodEntity.GLOVE_GATHER_TICKS) {
-            GloveRender.renderSwarm(poseStack, buffer, entity, origin, hand, origin,
-                    elapsed / SlimeGodEntity.GLOVE_GATHER_TICKS, light);
-        } else if (entity.isWebAttached()) {
-            GloveRender.renderCable(poseStack, buffer, entity, hand, entity.getWebAnchor(), origin,
-                    entity.getWebElapsed(partialTicks), light);
-        }
-        return true;
-    }
-
     @Override
     public void render(SlimeGodEntity entity, float entityYaw, float partialTicks, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
         this.shadowRadius = entity.isDefeated() ? 0.0F : 0.4F;
-        if (this.renderGloveMode(entity, partialTicks, poseStack, buffer, packedLight)) {
+        if (entity.getGlovePhase() != SlimeGodEntity.GLOVE_NONE) {   // lo dibuja client/web/WorldRender
             this.shadowRadius = 0.0F;
             return;
         }

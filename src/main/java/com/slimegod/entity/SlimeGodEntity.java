@@ -169,6 +169,7 @@ public class SlimeGodEntity extends TamableAnimal {
     private long holdStart, lastHold;
     /** Casilla de la barra con la que se activo el guante. */
     private int gloveSlot;
+    private double lastOwnerY;
     /** Requisito ya cobrado cuya animacion falta por mostrar (al cerrar la interfaz). */
     private ItemStack pendingAbsorb = ItemStack.EMPTY;
     /** Con estos usos o menos, un arma es demasiado fragil para asimilarla. */
@@ -1095,9 +1096,12 @@ public class SlimeGodEntity extends TamableAnimal {
             this.setNoGravity(true);
             this.setPos(owner.getX(), owner.getY(), owner.getZ());
         }
-        if (this.isWebAttached()) {
-            owner.resetFallDistance();   // colgado no se acumula dano de caida
+        // Colgado, mientras el cable te frena (no caes a plomo) no se acumula caida, como con los elitros.
+        // Si caes rapido hasta el suelo, o te sueltas y caes, el dano es el normal.
+        if (this.isWebAttached() && owner.getY() - this.lastOwnerY > -0.5D) {
+            owner.fallDistance = Math.min(owner.fallDistance, 1.0F);
         }
+        this.lastOwnerY = owner.getY();
     }
 
     @Override

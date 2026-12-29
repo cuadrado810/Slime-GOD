@@ -21,6 +21,7 @@ public final class GloveRender {
     private static final ResourceLocation PLAIN = SlimeGodMod.id("textures/entity/slime_god.png");
     private static final ResourceLocation DYED = SlimeGodMod.id("textures/entity/slime_god_dyed.png");
     private static ModelPart[] cubes;
+    private static ModelPart[] voxels;
     private static ModelPart eye;
 
     private GloveRender() {}
@@ -83,7 +84,7 @@ public final class GloveRender {
                     boolean surface = ix == 0 || ix == xs.length - 1 || iz == 0 || iz == zs.length - 1
                             || iy == ys.length - 1;
                     // Borde irregular en la muneca.
-                    if (!surface || iy < 2 && (ix * 5 + iz * 3 + iy) % 3 != 0) {
+                    if (!surface || iy == 0 && (ix * 5 + iz * 3) % 3 != 0) {
                         continue;
                     }
                     index++;
@@ -147,48 +148,63 @@ public final class GloveRender {
     }
 
     /**
-     * Enjambre entre el slime y la mano. u va de 0 (cuerpo del slime) a 1 (mano). Los cubitos viajan en
-     * chorro, enroscandose, y al llegar pasan a formar parte del guante (dejan de dibujarse aqui).
+     * El slime se va deshojando: al principio tiene su forma exacta y los cubitos salen poco a poco (primero
+     * los mas cercanos a la mano) hasta formar el guante. u va de 0 (slime entero) a 1 (todo en la mano).
      */
     public static void renderSwarm(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 body,
                                    Vec3 hand, Vec3 origin, float u, int light) {
         bake();
+        if (voxels == null) {
+            voxels = SlimeGodModel.createVoxelParts();
+        }
+        double yaw = Math.toRadians(slime.yBodyRot);
+        double cos = Math.cos(yaw);
+        double sin = Math.sin(yaw);
         Vec3 along = hand.subtract(body).normalize();
         Vec3 sideAxis = along.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         Vec3 upAxis = sideAxis.cross(along).normalize();
-        for (int i = 0; i < 150; i++) {
-            float delay = (i * 89 % 150) / 150.0F * 0.5F;
-            float k = (u - delay) / 0.5F;
+        boolean plain = PetColors.isDefault(slime.getColor());
+        ResourceLocation texture = plain ? PLAIN : DYED;
+        int color = SlimeGodModel.tintFor(slime.getColor());
+        for (int i = 0; i < voxels.length; i++) {
+            float[] home = SlimeGodModel.voxelHome(i);
+            Vec3 from = body.add((home[0] * cos + home[2] * sin) / 16.0D, home[1] / 16.0D,
+                    (home[0] * sin - home[2] * cos) / 16.0D);
+            // Cuanto mas lejos de la mano, mas tarde sale.
+            double front = from.subtract(body).dot(along);
+            float delay = (float) Math.max(0.0D, Math.min(0.5D, 0.25D - front * 0.8D)) + (i * 37 % 11) * 0.008F;
+            float k = (u - delay) / 0.42F;
             if (k >= 1.0F) {
                 continue;   // ya llego a la mano
             }
-            double ox = ((i * 13 % 11) - 5) / 20.0D;
-            double oy = (i * 7 % 9) / 20.0D;
-            double oz = ((i * 11 % 13) - 6) / 24.0D;
-            Vec3 from = body.add(ox, oy, oz);
             k = Math.max(0.0F, k);
             float eased = k * k * (3.0F - 2.0F * k);
-            double swirl = i * 2.4D + eased * 9.0D;
-            double width = Math.sin(eased * Math.PI) * (0.12D + (i % 5) * 0.035D);
+            double swirl = i * 2.4D + eased * 8.0D;
+            double width = Math.sin(eased * Math.PI) * (0.08D + (i % 5) * 0.03D);
             Vec3 p = from.lerp(hand, eased)
                     .add(sideAxis.scale(Math.cos(swirl) * width))
-                    .add(upAxis.scale(Math.sin(swirl) * width + Math.sin(eased * Math.PI) * 0.3D))
+                    .add(upAxis.scale(Math.sin(swirl) * width + Math.sin(eased * Math.PI) * 0.22D))
                     .subtract(origin);
+            float size = 1.0F - 0.35F * eased;
             pose.pushPose();
             pose.translate(p.x, p.y, p.z);
-            cube(pose, buffer, slime, i, light, 0.9F - 0.3F * eased);
+            pose.scale(size, size, size);
+            voxels[i].render(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(texture)), light,
+                    OverlayTexture.NO_OVERLAY, color);
             pose.popPose();
         }
-        if (u > 0.8F) {
-            return;   // los ojos ya estan en el guante
+        // Los ojos empiezan en su sitio de la cara y viajan los ultimos.
+        float eyes = Math.max(0.0F, Math.min(1.0F, (u - 0.45F) / 0.4F));
+        if (eyes >= 1.0F) {
+            return;   // ya estan en el guante
         }
-        Vec3 face = body.add(0.0D, 0.2D, 0.0D).lerp(hand, u / 0.8F)
-                .add(0.0D, Math.sin(u / 0.8F * Math.PI) * 0.35D, 0.0D).subtract(origin);
-        double yaw = Math.toRadians(slime.getYRot());
+        float eased = eyes * eyes * (3.0F - 2.0F * eyes);
         for (int side = -1; side <= 1; side += 2) {
+            Vec3 from = body.add((side * 1.5D * cos - 3.6D * sin) / 16.0D, 3.0D / 16.0D,
+                    (side * 1.5D * sin + 3.6D * cos) / 16.0D);
+            Vec3 p = from.lerp(hand, eased).add(0.0D, Math.sin(eased * Math.PI) * 0.3D, 0.0D).subtract(origin);
             pose.pushPose();
-            double gap = 0.09D * (1.0D - u * 0.7D);
-            pose.translate(face.x + Math.cos(yaw) * side * gap, face.y, face.z + Math.sin(yaw) * side * gap);
+            pose.translate(p.x, p.y, p.z);
             eyeAt(pose, buffer, light);
             pose.popPose();
         }
@@ -239,18 +255,29 @@ public final class GloveRender {
             previous = p;
         }
         if (extend >= 1.0F) {
-            splat(pose, buffer, slime, hand, anchor, origin, Math.min(1.0F, (elapsed - 4.0F) / 4.0F), light);
+            splat(pose, buffer, slime, anchor, origin, Math.min(1.0F, (elapsed - 4.0F) / 4.0F), light);
         }
     }
 
+    /** Cara del bloque en la que esta el punto: fuera hay aire y dentro bloque. */
+    private static net.minecraft.core.Direction faceAt(net.minecraft.world.level.Level level, Vec3 point) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            Vec3 step = new Vec3(d.getStepX(), d.getStepY(), d.getStepZ()).scale(0.03D);
+            if (free(level, point.add(step)) && !free(level, point.subtract(step))) {
+                return d;
+            }
+        }
+        return net.minecraft.core.Direction.UP;
+    }
+
+    private static boolean free(net.minecraft.world.level.Level level, Vec3 p) {
+        return level.noCollision(new net.minecraft.world.phys.AABB(p, p).inflate(0.01D));
+    }
+
     /** La mancha que queda en el bloque: chorretones que se abren sobre la cara golpeada. */
-    private static void splat(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime, Vec3 hand,
+    private static void splat(PoseStack pose, MultiBufferSource buffer, SlimeGodEntity slime,
                               Vec3 anchor, Vec3 origin, float spread, int light) {
-        Vec3 beyond = anchor.add(anchor.subtract(hand).normalize().scale(0.3D));
-        var hit = slime.level().clip(new net.minecraft.world.level.ClipContext(hand, beyond,
-                net.minecraft.world.level.ClipContext.Block.OUTLINE,
-                net.minecraft.world.level.ClipContext.Fluid.NONE, slime));
-        net.minecraft.core.Direction face = hit.getDirection();
+        net.minecraft.core.Direction face = faceAt(slime.level(), anchor);
         Vec3 normal = new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
         Vec3 a = face.getAxis() == net.minecraft.core.Direction.Axis.Y ? new Vec3(1.0D, 0.0D, 0.0D)
                 : new Vec3(0.0D, 1.0D, 0.0D);

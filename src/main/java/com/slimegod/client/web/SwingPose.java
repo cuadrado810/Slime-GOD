@@ -20,6 +20,8 @@ public final class SwingPose {
     /** Altura del centro de giro del cuerpo. */
     private static final double PIVOT = 0.9D;
     private static boolean pushed;
+    /** Jugadores en el aire despues de usar el cable (un salto normal no cuenta). */
+    private static final java.util.Set<java.util.UUID> WEBBED = new java.util.HashSet<>();
 
     private SwingPose() {}
 
@@ -28,8 +30,8 @@ public final class SwingPose {
     }
 
     private static boolean flying(Player player) {
-        return !player.onGround() && !player.isInWater() && !player.getAbilities().flying
-                && velocity(player).lengthSqr() > 0.3D;
+        return WEBBED.contains(player.getUUID()) && !player.onGround() && !player.isInWater() && !player.getAbilities().flying
+                && velocity(player).lengthSqr() > 0.25D;
     }
 
     /** Inclinacion del cuerpo, con un tope en grados. */
@@ -43,7 +45,7 @@ public final class SwingPose {
     }
 
     private static Quaternionf bodyTilt(Player player, SlimeGodEntity slime) {
-        if (slime.isWebAttached()) {
+        if (slime.isWebAttached() && !player.onGround()) {
             return tilt(slime.getWebAnchor().subtract(player.position().add(0.0D, PIVOT, 0.0D)), 70.0D);
         }
         if (flying(player)) {
@@ -58,15 +60,17 @@ public final class SwingPose {
         double yaw = Math.toRadians(net.minecraft.util.Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot));
         Vector3f shoulder = new Vector3f((float) (-Math.cos(yaw) * 0.34D * side), 0.48F,
                 (float) (-Math.sin(yaw) * 0.34D * side));
-        Quaternionf rotation = bodyTilt(player, slime);
-        rotation.transform(shoulder);
-        Vector3f arm = rotation.transform(new Vector3f(0.0F, 0.62F, 0.0F));
-        return player.getPosition(partialTicks).add(shoulder.x + arm.x, PIVOT + shoulder.y + arm.y,
-                shoulder.z + arm.z);
+        bodyTilt(player, slime).transform(shoulder);
+        Vec3 world = player.getPosition(partialTicks).add(shoulder.x, PIVOT + shoulder.y, shoulder.z);
+        // El brazo apunta siempre al enganche, este colgado o de pie.
+        return world.add(slime.getWebAnchor().subtract(world).normalize().scale(0.62D));
     }
 
     /** Lo llama el mixin despues de la animacion normal. */
-    public static void apply(PlayerModel<?> model, Player player) {
+    public static void apply(PlayerModel<?> model, Player player, float ageInTicks) {
+        if (ageInTicks == 0.0F) {   // es la mano en primera persona: no se toca
+            return;
+        }
         SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
         if (slime == null || !slime.isGloveReady()) {
             return;
@@ -77,7 +81,15 @@ public final class SwingPose {
         var other = right ? model.leftArm : model.rightArm;
         float rise = (float) Math.max(-1.0D, Math.min(1.0D, velocity(player).y * 1.5D));
         float wave = (float) Math.sin(player.tickCount * 0.35F) * 0.08F;
-        if (slime.isWebAttached()) {
+        if (slime.isWebAttached() && player.onGround()) {
+            // De pie: solo el brazo apunta al enganche; el resto, normal.
+            Vec3 to = slime.getWebAnchor().subtract(player.position().add(0.0D, 1.38D, 0.0D));
+            float elevation = (float) Math.atan2(to.y, to.horizontalDistance());
+            float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+            main.xRot = -(float) (Math.PI / 2.0D) - elevation;
+            main.yRot = (float) Math.toRadians(net.minecraft.util.Mth.wrapDegrees(yaw - player.yBodyRot));
+            main.zRot = 0.0F;
+        } else if (slime.isWebAttached()) {
             main.xRot = -(float) Math.PI;          // brazo estirado hacia el cable
             main.yRot = 0.0F;
             main.zRot = 0.0F;
@@ -100,6 +112,23 @@ public final class SwingPose {
         model.rightSleeve.copyFrom(model.rightArm);
         model.leftPants.copyFrom(model.leftLeg);
         model.rightPants.copyFrom(model.rightLeg);
+    }
+
+    @SubscribeEvent
+    public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            WEBBED.clear();
+            return;
+        }
+        for (Player player : level.players()) {
+            SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
+            if (slime != null && slime.isWebAttached()) {
+                WEBBED.add(player.getUUID());
+            } else if (slime == null || player.onGround() || player.isInWater()) {
+                WEBBED.remove(player.getUUID());
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

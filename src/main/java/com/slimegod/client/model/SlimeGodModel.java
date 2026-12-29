@@ -537,6 +537,25 @@ public class SlimeGodModel extends EntityModel<SlimeGodEntity> {
         return LayerDefinition.create(mesh, TEX_W, TEX_H).bakeRoot();
     }
 
+    /** Posicion de reposo del cubito i (pixeles del modelo, y hacia arriba). */
+    public static float[] voxelHome(int i) {
+        return new float[]{X[i], Y[i], Z[i]};
+    }
+
+    /** Todos los cubitos del cuerpo sueltos, cada uno con su color. */
+    public static ModelPart[] createVoxelParts() {
+        ModelPart[] parts = new ModelPart[COUNT];
+        for (int i = 0; i < COUNT; i++) {
+            int block = FIRST_VOXEL_BLOCK + i;
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild("v", CubeListBuilder.create()
+                    .texOffs((block % ATLAS_COLS) * BLOCK_W, (block / ATLAS_COLS) * BLOCK_H)
+                    .addBox(-0.5F, -0.5F, -0.5F, 1.0F, 1.0F, 1.0F), PartPose.ZERO);
+            parts[i] = LayerDefinition.create(mesh, TEX_W, TEX_H).bakeRoot();
+        }
+        return parts;
+    }
+
     public void setTintEnabled(boolean enabled) {
         this.tintEnabled = enabled;
     }
