@@ -25,6 +25,15 @@ public final class SwingPose {
 
     private SwingPose() {}
 
+    /** Postura de cada jugador, suavizada tick a tick (giro del cuerpo y cuanto va "en picado"). */
+    private static final class Pose {
+        final Quaternionf tilt = new Quaternionf();
+        final Quaternionf before = new Quaternionf();
+        float dive, diveBefore;
+    }
+
+    private static final java.util.Map<java.util.UUID, Pose> POSES = new java.util.HashMap<>();
+
     private static Vec3 velocity(Player player) {
         return new Vec3(player.getX() - player.xo, player.getY() - player.yo, player.getZ() - player.zo);
     }
@@ -49,23 +58,42 @@ public final class SwingPose {
         return angle > max ? new Quaternionf().slerp(rotation, max / angle) : rotation;
     }
 
-    private static Quaternionf bodyTilt(Player player, SlimeGodEntity slime) {
-        if (player.isFallFlying()) {
-            return new Quaternionf();
+    /** Acerca la postura un paso hacia lo que toca ahora. */
+    private static void update(Player player, SlimeGodEntity slime, Pose state) {
+        state.before.set(state.tilt);
+        state.diveBefore = state.dive;
+        boolean attached = slime.isWebAttached();
+        boolean diving = !attached && isDiving(player);
+        state.dive = Math.max(0.0F, Math.min(1.0F, state.dive + (diving ? 0.12F : -0.18F)));
+
+        if (attached && !player.onGround() && !player.isFallFlying()) {
+            // La cabeza apunta siempre al enganche, tambien boca abajo al girar por encima. Se gira desde la
+            // postura anterior (sin saltos al pasar por la vertical).
+            Vec3 to = slime.getWebAnchor().subtract(player.position().add(0.0D, PIVOT, 0.0D)).normalize();
+            Vector3f up = state.tilt.transform(new Vector3f(0.0F, 1.0F, 0.0F));
+            Quaternionf step = new Quaternionf().rotationTo(up,
+                    new Vector3f((float) to.x, (float) to.y, (float) to.z));
+            state.tilt.premul(new Quaternionf().slerp(step, 0.55F)).normalize();
+            return;
         }
-        if (slime.isWebAttached() && !player.onGround()) {
-            return tilt(slime.getWebAnchor().subtract(player.position().add(0.0D, PIVOT, 0.0D)), 70.0D);
-        }
-        if (isDiving(player)) {   // de cabeza, hacia donde miras
+        Quaternionf target = new Quaternionf();
+        if (diving) {   // de cabeza, hacia donde miras
             double yaw = Math.toRadians(player.getYRot());
-            float angle = (float) Math.toRadians(Math.min(170.0D, 90.0D + player.getXRot()));
             // Eje = arriba x adelante: girar sobre el lleva la cabeza hacia delante y abajo.
-            return new Quaternionf().rotationAxis(angle, (float) Math.cos(yaw), 0.0F, (float) Math.sin(yaw));
+            target.rotationAxis(diveAngle(player), (float) Math.cos(yaw), 0.0F, (float) Math.sin(yaw));
+        } else if (isAirborne(player)) {
+            target = tilt(new Vec3(0.0D, 1.0D, 0.0D).add(velocity(player).normalize().scale(1.6D)), 65.0D);
         }
-        if (isAirborne(player)) {
-            return tilt(new Vec3(0.0D, 1.0D, 0.0D).add(velocity(player).normalize().scale(1.6D)), 65.0D);
-        }
-        return new Quaternionf();
+        state.tilt.slerp(target, 0.22F);
+    }
+
+    private static float diveAngle(Player player) {
+        return (float) Math.toRadians(Math.min(170.0D, 90.0D + player.getXRot()));
+    }
+
+    private static Quaternionf bodyTilt(Player player, float partialTicks) {
+        Pose state = POSES.get(player.getUUID());
+        return state == null ? new Quaternionf() : new Quaternionf(state.before).slerp(state.tilt, partialTicks);
     }
 
     /** Donde queda en el mundo la mano levantada (tercera persona). */
@@ -74,7 +102,7 @@ public final class SwingPose {
         double yaw = Math.toRadians(net.minecraft.util.Mth.rotLerp(partialTicks, player.yBodyRotO, player.yBodyRot));
         Vector3f shoulder = new Vector3f((float) (-Math.cos(yaw) * 0.34D * side), 0.48F,
                 (float) (-Math.sin(yaw) * 0.34D * side));
-        bodyTilt(player, slime).transform(shoulder);
+        bodyTilt(player, partialTicks).transform(shoulder);
         Vec3 world = player.getPosition(partialTicks).add(shoulder.x, PIVOT + shoulder.y, shoulder.z);
         // El brazo apunta siempre al enganche, este colgado o de pie.
         Vec3 to = slime.getWebAnchor().subtract(world);
@@ -112,13 +140,6 @@ public final class SwingPose {
             other.zRot = -side * 0.55F;
             model.rightLeg.xRot = 0.45F - rise * 0.6F + wave;
             model.leftLeg.xRot = -0.15F - rise * 0.4F - wave;
-        } else if (isDiving(player)) {
-            main.xRot = 0.12F;                     // brazos pegados al cuerpo, como una flecha
-            other.xRot = 0.12F;
-            main.zRot = side * 0.14F;
-            other.zRot = -side * 0.14F;
-            model.rightLeg.xRot = wave * 0.5F;
-            model.leftLeg.xRot = -wave * 0.5F;
         } else if (isAirborne(player)) {
             main.xRot = 0.5F + wave;               // brazos atras y piernas sueltas
             other.xRot = 0.5F - wave;
@@ -126,7 +147,23 @@ public final class SwingPose {
             other.zRot = -side * 0.45F;
             model.rightLeg.xRot = 0.25F + wave;
             model.leftLeg.xRot = -0.35F - wave;
-        } else {
+        }
+        Pose state = POSES.get(player.getUUID());
+        float dive = state == null ? 0.0F : net.minecraft.util.Mth.lerp(
+                Math.max(0.0F, Math.min(1.0F, ageInTicks - player.tickCount)), state.diveBefore, state.dive);
+        if (dive > 0.0F) {   // brazos pegados, piernas rectas y la mirada hacia donde caes
+            main.xRot = net.minecraft.util.Mth.lerp(dive, main.xRot, 0.12F);
+            other.xRot = net.minecraft.util.Mth.lerp(dive, other.xRot, 0.12F);
+            main.yRot *= 1.0F - dive;
+            main.zRot = net.minecraft.util.Mth.lerp(dive, main.zRot, side * 0.14F);
+            other.zRot = net.minecraft.util.Mth.lerp(dive, other.zRot, -side * 0.14F);
+            model.rightLeg.xRot = net.minecraft.util.Mth.lerp(dive, model.rightLeg.xRot, wave * 0.5F);
+            model.leftLeg.xRot = net.minecraft.util.Mth.lerp(dive, model.leftLeg.xRot, -wave * 0.5F);
+            // El cuerpo ya gira: la cabeza se compensa para no acabar mirando al cielo.
+            float head = (float) Math.toRadians(player.getXRot()) - diveAngle(player);
+            model.head.xRot = net.minecraft.util.Mth.lerp(dive, model.head.xRot, head);
+            model.hat.copyFrom(model.head);
+        } else if (!slime.isWebAttached() && !isAirborne(player)) {
             return;
         }
         model.rightArm.z = 0.0F;
@@ -141,6 +178,7 @@ public final class SwingPose {
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (level == null) {
             WEBBED.clear();
+            POSES.clear();
             return;
         }
         for (Player player : level.players()) {
@@ -151,6 +189,11 @@ public final class SwingPose {
                     && level.noCollision(player, player.getBoundingBox().expandTowards(0.0D, -3.0D, 0.0D))) {
                 // Colgado, o cayendo deprisa con al menos 3 bloques de aire debajo.
                 WEBBED.add(player.getUUID());
+            }
+            if (slime == null || !slime.isGloveReady()) {
+                POSES.remove(player.getUUID());
+            } else {
+                update(player, slime, POSES.computeIfAbsent(player.getUUID(), id -> new Pose()));
             }
         }
     }
@@ -165,7 +208,7 @@ public final class SwingPose {
         var pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(0.0D, PIVOT, 0.0D);
-        pose.mulPose(bodyTilt(event.getEntity(), slime));
+        pose.mulPose(bodyTilt(event.getEntity(), event.getPartialTick()));
         pose.translate(0.0D, -PIVOT, 0.0D);
         pushed = true;
     }

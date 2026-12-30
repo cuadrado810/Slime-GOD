@@ -153,3 +153,6 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Caída en picado al mirar abajo en el aire; animación de caída también al tirarse desde alto (no al caminar/saltar).
 - Élitros: se cierran al engancharse o soltar; planeando manda la animación del juego. Cable iluminado aun pegado a la pared.
 - Pendiente de decidir: cable atravesando esquinas.
+
+## 19. Telababa v4 (entregada, SIN PROBAR)
+- Picado gradual y mirando hacia abajo; cuerpo gira 360° alrededor del enganche; colgado sin pulsar W se va parando; el picado pasa su velocidad al balanceo; el FOV se abre con la velocidad.

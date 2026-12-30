@@ -21,13 +21,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = SlimeGodMod.MOD_ID, value = Dist.CLIENT)
 public final class WebClient {
     private static final double RANGE = 64.0D;
-    private static final double TOP_SPEED = 3.0D;
+    private static final double TOP_SPEED = 4.0D;
     private static Vec3 anchor;
     private static double length, minLength;
     private static SlimeGodEntity glove;
     private static boolean wasUse, wasJump;
     /** Desde que se usa el cable hasta tocar el suelo se conserva el impulso. */
     private static boolean momentum;
+    /** Velocidad con la que se lanzo el cable, hasta que se tensa por primera vez (-1 = ya se tenso). */
+    private static double carried = -1.0D;
 
     private WebClient() {}
 
@@ -102,8 +104,11 @@ public final class WebClient {
         if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
             anchor = block.getLocation();
             double distance = player.getEyePosition().distanceTo(anchor);
-            length = Math.max(2.0D, distance * 0.9D);
-            minLength = Math.max(2.0D, distance * 0.65D);
+            double speed = player.getDeltaMovement().length();
+            boolean fast = speed > 1.0D;   // en picado no se acorta el cable de golpe: se frenaria en seco
+            carried = fast ? speed : -1.0D;
+            length = Math.max(2.0D, distance * (fast ? 1.0D : 0.9D));
+            minLength = Math.max(2.0D, distance * (fast ? 0.75D : 0.65D));
             if (player.onGround()) {   // desde el suelo: saltito para empezar a balancearse
                 Vec3 forward = Vec3.directionFromRotation(0.0F, player.getYRot());
                 player.setDeltaMovement(player.getDeltaMovement().add(forward.scale(0.5D)).add(0.0D, 0.65D, 0.0D));
@@ -115,40 +120,68 @@ public final class WebClient {
         }
     }
 
-    /** Pendulo: el cable no deja alejarse mas que su longitud; ademas va ganando velocidad. */
+    /** Pendulo: el cable no deja alejarse mas que su longitud. Con W se gana velocidad; sin tocar nada, se calma. */
     private static void swing(LocalPlayer player) {
         Vec3 velocity = player.getDeltaMovement();
+        boolean pushing = player.input.up;
+        double speed = velocity.length();
         if (!player.onGround() && !player.isInWater()) {
-            // El juego frena un 9% por tick en el aire: se devuelve todo.
-            velocity = new Vec3(velocity.x / 0.91D, velocity.y / 0.98D - 0.02D, velocity.z / 0.91D);
+            // Cuanto se conserva del tick anterior: casi todo si vas rapido o empujas; si no, se va parando.
+            double keep = pushing || speed > 1.0D ? 1.0D : speed > 0.45D ? 0.975D : 0.9D;
+            velocity = new Vec3(velocity.x / 0.91D * keep, velocity.y / 0.98D * keep - 0.02D,
+                    velocity.z / 0.91D * keep);
         }
-        length = Math.max(minLength, length - 0.12D);   // recoge un poco el cable: acelera
+        if (pushing || speed > 0.8D) {   // recoger el cable acelera; quieto no se recoge
+            length = Math.max(minLength, length - 0.12D);
+        }
         Vec3 chest = player.position().add(0.0D, player.getBbHeight() * 0.75D, 0.0D);
         Vec3 out = chest.subtract(anchor);
         double distance = out.length();
         Vec3 direction = out.scale(1.0D / Math.max(distance, 1.0E-4D));
+        Vec3 look = player.getViewVector(1.0F);
         if (distance > length) {
             double outward = velocity.dot(direction);
             if (outward > 0.0D) {   // quita la parte que tira hacia fuera: queda el giro
-                double speed = velocity.length();
+                double before = velocity.length();
                 velocity = velocity.subtract(direction.scale(outward));
-                double tangent = velocity.length();
-                if (tangent > 0.1D) {   // y casi toda la velocidad que se perdia pasa al giro
-                    velocity = velocity.scale(Math.min(speed, tangent + outward * 0.7D) / tangent);
+                if (carried > 0.0D) {
+                    // Primer tiron tras un picado: TODA la velocidad pasa al balanceo, hacia donde miras.
+                    Vec3 forward = new Vec3(look.x, 0.0D, look.z).normalize();
+                    Vec3 aim = velocity.add(forward.scale(carried));
+                    aim = aim.subtract(direction.scale(aim.dot(direction)));
+                    if (aim.lengthSqr() > 1.0E-4D) {
+                        velocity = aim.normalize().scale(Math.min(TOP_SPEED, Math.max(carried, before)));
+                    }
+                    carried = -1.0D;
+                } else if (velocity.length() > 0.5D) {
+                    double tangent = velocity.length();
+                    velocity = velocity.scale(Math.min(before, tangent + outward * 0.7D) / tangent);
                 }
             }
             velocity = velocity.subtract(direction.scale(Math.min(0.5D, (distance - length) * 0.2D)));
         }
-        // Empuje a lo largo del arco, hacia donde miras (mas fuerte si avanzas).
-        Vec3 look = player.getViewVector(1.0F);
-        Vec3 push = look.subtract(direction.scale(look.dot(direction)));
-        if (push.lengthSqr() > 1.0E-4D && !player.onGround()) {
-            velocity = velocity.add(push.normalize().scale(player.input.up ? 0.085D : 0.035D));
+        if (pushing && !player.onGround()) {
+            Vec3 push = look.subtract(direction.scale(look.dot(direction)));
+            if (push.lengthSqr() > 1.0E-4D) {
+                velocity = velocity.add(push.normalize().scale(0.085D));
+            }
         }
         if (velocity.lengthSqr() > TOP_SPEED * TOP_SPEED) {
             velocity = velocity.normalize().scale(TOP_SPEED);
         }
         player.setDeltaMovement(velocity);
+    }
+
+    /** Sensacion de velocidad: el campo de vision se abre cuanto mas rapido vas con el guante. */
+    @SubscribeEvent
+    public static void onFov(net.neoforged.neoforge.client.event.ComputeFovModifierEvent event) {
+        if (glove == null || event.getPlayer() != Minecraft.getInstance().player) {
+            return;
+        }
+        double speed = event.getPlayer().getDeltaMovement().length();
+        if (speed > 0.8D) {
+            event.setNewFovModifier(event.getNewFovModifier() * (float) (1.0D + Math.min(0.3D, (speed - 0.8D) * 0.12D)));
+        }
     }
 
     private static void release() {
