@@ -20,6 +20,9 @@ public final class WorldRender {
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            GloveRender.HANDS.clear();   // cada fotograma se vuelven a apuntar al dibujar a los jugadores
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || mc.level == null) {
             return;
         }

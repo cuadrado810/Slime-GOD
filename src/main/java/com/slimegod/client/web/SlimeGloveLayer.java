@@ -31,6 +31,11 @@ public class SlimeGloveLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
         (arm == HumanoidArm.RIGHT ? this.getParentModel().rightArm : this.getParentModel().leftArm)
                 .translateAndRotate(poseStack);
         GloveRender.renderGlove(poseStack, buffer, slime, arm, packedLight, partialTicks);
+        // Apunta donde ha quedado la punta del guante, para que el cable salga justo de ahi.
+        org.joml.Vector3f tip = poseStack.last().pose().transformPosition(new org.joml.Vector3f(
+                (arm == HumanoidArm.RIGHT ? -1.0F : 1.0F) / 16.0F, 9.8F / 16.0F, 0.0F));
+        GloveRender.HANDS.put(player.getUUID(), net.minecraft.client.Minecraft.getInstance().gameRenderer
+                .getMainCamera().getPosition().add(tip.x, tip.y, tip.z));
         poseStack.popPose();
     }
 }

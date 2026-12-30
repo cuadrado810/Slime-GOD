@@ -23,6 +23,10 @@ public final class GloveRender {
     private static ModelPart[] cubes;
     private static ModelPart[] voxels;
     private static ModelPart eye;
+    /** Punta del guante tal y como se acaba de dibujar (posicion en el mundo), por jugador. */
+    static final java.util.Map<java.util.UUID, Vec3> HANDS = new java.util.HashMap<>();
+    /** Lo mismo en primera persona, en coordenadas de la camara (x derecha, y arriba, -z al frente). */
+    static org.joml.Vector3f firstPersonTip;
 
     private GloveRender() {}
 
@@ -133,12 +137,23 @@ public final class GloveRender {
             Vec3 right = look.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
             Vec3 up = right.cross(look).normalize();
             Vec3 eye = player.getEyePosition(partialTicks);
+            if (swinging && firstPersonTip != null) {
+                // La mano se dibuja con un campo de vision fijo de 70: se corrige para que coincida en pantalla.
+                double fov = mc.options.fov().get() * mc.player.getFieldOfViewModifier();
+                double k = Math.tan(Math.toRadians(fov) / 2.0D) / Math.tan(Math.toRadians(35.0D));
+                return eye.add(right.scale(firstPersonTip.x * k)).add(up.scale(firstPersonTip.y * k))
+                        .add(look.scale(-firstPersonTip.z));
+            }
             if (swinging) {   // brazo estirado hacia el enganche
                 Vec3 shoulder = eye.add(look.scale(0.35D)).add(right.scale(0.38D * side)).subtract(up.scale(0.5D));
                 Vec3 to = slime.getWebAnchor().subtract(shoulder);
                 return shoulder.add(to.normalize().scale(Math.min(0.55D, to.length() * 0.45D)));
             }
             return eye.add(look.scale(0.55D)).add(right.scale(0.34D * side)).subtract(up.scale(0.28D));
+        }
+        Vec3 drawn = HANDS.get(player.getUUID());
+        if (drawn != null) {
+            return drawn;
         }
         if (swinging) {
             return SwingPose.raisedHand(player, slime, partialTicks);

@@ -255,6 +255,9 @@ public final class WebClient {
         pose.translate(shoulder.x, shoulder.y, shoulder.z);
         pose.mulPose(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0.0F, 1.0F, 0.0F), direction));
         pose.translate(side * 5.0F / 16.0F, -2.0F / 16.0F, 0.0F);
+        // Donde queda la punta del brazo: el brazo cuelga de (-5, 2) y el guante llega 9.8 pixeles mas alla.
+        GloveRender.firstPersonTip = pose.last().pose().transformPosition(
+                new org.joml.Vector3f(side * -6.0F / 16.0F, 11.8F / 16.0F, 0.0F));
         if (right) {
             renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
         } else {
