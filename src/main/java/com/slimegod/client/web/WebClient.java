@@ -59,20 +59,18 @@ public final class WebClient {
             keepMomentum(player);
             return;
         }
-        if (player.isShiftKeyDown() || player.getAbilities().flying || player.isPassenger()
+        if (player.getAbilities().flying || player.isPassenger()
                 || player.position().distanceTo(anchor) > RANGE + 8.0D) {
             release();
             return;
         }
-        if (jumpPressed && !player.onGround()) {   // salto: impulso en diagonal hacia donde miras
-            Vec3 look = player.getViewVector(1.0F);
-            Vec3 forward = new Vec3(look.x, 0.0D, look.z);
-            forward = forward.lengthSqr() < 1.0E-4D
-                    ? Vec3.directionFromRotation(0.0F, player.getYRot()) : forward.normalize();
-            double speed = Math.min(2.8D, player.getDeltaMovement().horizontalDistance() + 1.0D);
-            player.setDeltaMovement(forward.scale(speed).add(0.0D, 1.0D, 0.0D));
+        if (jumpPressed) {   // salto: suelta el cable (sin abrir los elitros en esa misma pulsacion)
+            player.stopFallFlying();
             release();
             return;
+        }
+        if (player.isFallFlying()) {   // colgado no se planea
+            player.stopFallFlying();
         }
         swing(player);
     }
@@ -83,9 +81,18 @@ public final class WebClient {
             momentum = false;
             return;
         }
+        if (SwingPose.isAirborne(player)) {
+            momentum = true;   // una caida desde alto tambien acumula impulso
+        }
         if (momentum) {
             Vec3 velocity = player.getDeltaMovement();
-            player.setDeltaMovement(velocity.x * 1.08D, velocity.y, velocity.z * 1.08D);
+            double x = velocity.x * 1.08D;
+            double y = velocity.y;
+            double z = velocity.z * 1.08D;
+            if (SwingPose.isDiving(player)) {   // en picado: mucho mas rapido hacia abajo
+                y = Math.max(-3.8D, y / 0.98D - 0.07D);
+            }
+            player.setDeltaMovement(x, y, z);
         }
     }
 
@@ -123,7 +130,12 @@ public final class WebClient {
         if (distance > length) {
             double outward = velocity.dot(direction);
             if (outward > 0.0D) {   // quita la parte que tira hacia fuera: queda el giro
+                double speed = velocity.length();
                 velocity = velocity.subtract(direction.scale(outward));
+                double tangent = velocity.length();
+                if (tangent > 0.1D) {   // y casi toda la velocidad que se perdia pasa al giro
+                    velocity = velocity.scale(Math.min(speed, tangent + outward * 0.7D) / tangent);
+                }
             }
             velocity = velocity.subtract(direction.scale(Math.min(0.5D, (distance - length) * 0.2D)));
         }

@@ -82,5 +82,5 @@
   "gui.slimegod.skill.web": "Goo web shooter",
   "gui.slimegod.skill.web.desc": "Your slime wraps your hand like a glove and shoots goo lines so you can swing.",
   "gui.slimegod.skill.web.warning": "Learning it consumes the cobweb.",
-  "gui.slimegod.skill.web.use": "With an empty hand, hold right-click on your slime for 1 second. Wearing the glove, right-click shoots a line at a block (range 64). Jump while hanging to launch up and forward. Sneak to let go. Switch hotbar slot to remove the glove."
+  "gui.slimegod.skill.web.use": "With an empty hand, hold right-click on your slime for 1 second. Wearing the glove, right-click shoots a line at a block (range 64) and Jump releases it. In the air, look down to dive and build momentum. Switch hotbar slot to remove the glove."
 }

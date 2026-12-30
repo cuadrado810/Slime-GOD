@@ -147,3 +147,9 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Guante de cubitos finos que se forma en la mano; cable continuo con mancha al pegarse; alcance 64; mantener 1 s.
 - Pose de balanceo/vuelo: `mixin/PlayerModelMixin` + `client/web/SwingPose` (`slimegod.mixins.json`, declarado en `neoforge.mods.toml`).
 - Espacio colgado: impulso en diagonal hacia arriba. Conserva el impulso en el aire. Física ajustable en `WebClient.swing`.
+
+## 18. Telababa v3 (entregada, SIN PROBAR)
+- Espacio solo suelta el cable (ya no impulsa; Shift no hace nada).
+- Caída en picado al mirar abajo en el aire; animación de caída también al tirarse desde alto (no al caminar/saltar).
+- Élitros: se cierran al engancharse o soltar; planeando manda la animación del juego. Cable iluminado aun pegado a la pared.
+- Pendiente de decidir: cable atravesando esquinas.

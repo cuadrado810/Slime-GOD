@@ -1102,6 +1102,9 @@ public class SlimeGodEntity extends TamableAnimal {
             owner.fallDistance = Math.min(owner.fallDistance, 1.0F);
         }
         this.lastOwnerY = owner.getY();
+        if (this.isWebAttached() && owner.isFallFlying()) {
+            owner.stopFallFlying();
+        }
     }
 
     @Override

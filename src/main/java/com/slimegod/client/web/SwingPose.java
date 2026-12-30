@@ -20,7 +20,7 @@ public final class SwingPose {
     /** Altura del centro de giro del cuerpo. */
     private static final double PIVOT = 0.9D;
     private static boolean pushed;
-    /** Jugadores en el aire despues de usar el cable (un salto normal no cuenta). */
+    /** Jugadores en el aire tras usar el cable o cayendo desde alto (caminar y saltar no cuenta). */
     private static final java.util.Set<java.util.UUID> WEBBED = new java.util.HashSet<>();
 
     private SwingPose() {}
@@ -29,9 +29,14 @@ public final class SwingPose {
         return new Vec3(player.getX() - player.xo, player.getY() - player.yo, player.getZ() - player.zo);
     }
 
-    private static boolean flying(Player player) {
-        return WEBBED.contains(player.getUUID()) && !player.onGround() && !player.isInWater() && !player.getAbilities().flying
-                && velocity(player).lengthSqr() > 0.25D;
+    /** En el aire con el cable o en una caida de verdad (con los elitros abiertos manda el juego). */
+    static boolean isAirborne(Player player) {
+        return WEBBED.contains(player.getUUID()) && !player.onGround() && !player.isFallFlying();
+    }
+
+    /** Caida en picado: en el aire y mirando hacia abajo. */
+    static boolean isDiving(Player player) {
+        return isAirborne(player) && player.getXRot() > 45.0F;
     }
 
     /** Inclinacion del cuerpo, con un tope en grados. */
@@ -45,10 +50,19 @@ public final class SwingPose {
     }
 
     private static Quaternionf bodyTilt(Player player, SlimeGodEntity slime) {
+        if (player.isFallFlying()) {
+            return new Quaternionf();
+        }
         if (slime.isWebAttached() && !player.onGround()) {
             return tilt(slime.getWebAnchor().subtract(player.position().add(0.0D, PIVOT, 0.0D)), 70.0D);
         }
-        if (flying(player)) {
+        if (isDiving(player)) {   // de cabeza, hacia donde miras
+            double yaw = Math.toRadians(player.getYRot());
+            float angle = (float) Math.toRadians(Math.min(170.0D, 90.0D + player.getXRot()));
+            // Eje = arriba x adelante: girar sobre el lleva la cabeza hacia delante y abajo.
+            return new Quaternionf().rotationAxis(angle, (float) Math.cos(yaw), 0.0F, (float) Math.sin(yaw));
+        }
+        if (isAirborne(player)) {
             return tilt(new Vec3(0.0D, 1.0D, 0.0D).add(velocity(player).normalize().scale(1.6D)), 65.0D);
         }
         return new Quaternionf();
@@ -63,7 +77,8 @@ public final class SwingPose {
         bodyTilt(player, slime).transform(shoulder);
         Vec3 world = player.getPosition(partialTicks).add(shoulder.x, PIVOT + shoulder.y, shoulder.z);
         // El brazo apunta siempre al enganche, este colgado o de pie.
-        return world.add(slime.getWebAnchor().subtract(world).normalize().scale(0.62D));
+        Vec3 to = slime.getWebAnchor().subtract(world);
+        return world.add(to.normalize().scale(Math.min(0.62D, to.length() * 0.45D)));
     }
 
     /** Lo llama el mixin despues de la animacion normal. */
@@ -72,7 +87,7 @@ public final class SwingPose {
             return;
         }
         SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
-        if (slime == null || !slime.isGloveReady()) {
+        if (slime == null || !slime.isGloveReady() || player.isFallFlying()) {
             return;
         }
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
@@ -97,7 +112,14 @@ public final class SwingPose {
             other.zRot = -side * 0.55F;
             model.rightLeg.xRot = 0.45F - rise * 0.6F + wave;
             model.leftLeg.xRot = -0.15F - rise * 0.4F - wave;
-        } else if (flying(player)) {
+        } else if (isDiving(player)) {
+            main.xRot = 0.12F;                     // brazos pegados al cuerpo, como una flecha
+            other.xRot = 0.12F;
+            main.zRot = side * 0.14F;
+            other.zRot = -side * 0.14F;
+            model.rightLeg.xRot = wave * 0.5F;
+            model.leftLeg.xRot = -wave * 0.5F;
+        } else if (isAirborne(player)) {
             main.xRot = 0.5F + wave;               // brazos atras y piernas sueltas
             other.xRot = 0.5F - wave;
             main.zRot = side * 0.45F;
@@ -123,10 +145,12 @@ public final class SwingPose {
         }
         for (Player player : level.players()) {
             SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
-            if (slime != null && slime.isWebAttached()) {
-                WEBBED.add(player.getUUID());
-            } else if (slime == null || player.onGround() || player.isInWater()) {
+            if (slime == null || player.onGround() || player.isInWater() || player.getAbilities().flying) {
                 WEBBED.remove(player.getUUID());
+            } else if (slime.isWebAttached() || velocity(player).y < -0.5D
+                    && level.noCollision(player, player.getBoundingBox().expandTowards(0.0D, -3.0D, 0.0D))) {
+                // Colgado, o cayendo deprisa con al menos 3 bloques de aire debajo.
+                WEBBED.add(player.getUUID());
             }
         }
     }

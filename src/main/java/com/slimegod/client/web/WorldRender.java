@@ -40,7 +40,7 @@ public final class WorldRender {
             Vec3 body = slime.getPosition(partial);
             Vec3 hand = GloveRender.handPosition(owner, partial);
             float elapsed = slime.getGloveElapsed(partial);
-            int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(hand));
+            int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(owner.getEyePosition(partial)));   // la mano puede estar dentro de un bloque
             if (slime.getGlovePhase() == SlimeGodEntity.GLOVE_RETURNING) {
                 float u = 1.0F - Math.min(1.0F, elapsed / SlimeGodEntity.GLOVE_RETURN_TICKS);
                 GloveRender.renderSwarm(pose, buffer, slime, body, hand, camera, u, light);

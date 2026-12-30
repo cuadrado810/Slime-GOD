@@ -135,7 +135,8 @@ public final class GloveRender {
             Vec3 eye = player.getEyePosition(partialTicks);
             if (swinging) {   // brazo estirado hacia el enganche
                 Vec3 shoulder = eye.add(look.scale(0.35D)).add(right.scale(0.38D * side)).subtract(up.scale(0.5D));
-                return shoulder.add(slime.getWebAnchor().subtract(shoulder).normalize().scale(0.55D));
+                Vec3 to = slime.getWebAnchor().subtract(shoulder);
+                return shoulder.add(to.normalize().scale(Math.min(0.55D, to.length() * 0.45D)));
             }
             return eye.add(look.scale(0.55D)).add(right.scale(0.34D * side)).subtract(up.scale(0.28D));
         }
@@ -283,6 +284,8 @@ public final class GloveRender {
                 : new Vec3(0.0D, 1.0D, 0.0D);
         Vec3 b = normal.cross(a).normalize();
         Vec3 center = anchor.add(normal.scale(0.02D));
+        light = net.minecraft.client.renderer.LevelRenderer.getLightColor(slime.level(),
+                net.minecraft.core.BlockPos.containing(anchor.add(normal.scale(0.4D))));
         float grow = 1.0F - (1.0F - spread) * (1.0F - spread);
         for (int arm = 0; arm < 8; arm++) {
             double angle = arm * Math.PI / 4.0D + (arm % 3) * 0.25D;
