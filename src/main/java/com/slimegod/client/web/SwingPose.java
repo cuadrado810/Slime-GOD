@@ -2,6 +2,7 @@ package com.slimegod.client.web;
 
 import com.slimegod.SlimeGodMod;
 import com.slimegod.entity.SlimeGodEntity;
+import com.slimegod.entity.WebLineEntity;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
@@ -114,6 +115,11 @@ public final class SwingPose {
         if (ageInTicks == 0.0F) {   // es la mano en primera persona: no se toca
             return;
         }
+        WebLineEntity rope = player.onGround() ? null : CableClient.steepNear(player);
+        if (rope != null) {
+            climbPose(model, player, rope);
+            return;
+        }
         SlimeGodEntity slime = GloveRender.gloveOf(player, SlimeGodEntity.GLOVE_ON);
         if (slime == null || !slime.isGloveReady() || player.isFallFlying()) {
             return;
@@ -173,6 +179,30 @@ public final class SwingPose {
         model.rightPants.copyFrom(model.rightLeg);
     }
 
+    /** Trepando: manos que se alternan y piernas que abrazan el cable; cambia con la inclinacion. */
+    private static void climbPose(PlayerModel<?> model, Player player, WebLineEntity rope) {
+        // El ciclo avanza con lo que se ha recorrido: quieto, quieto.
+        float phase = (float) (player.getY() * 3.4D);
+        float step = net.minecraft.util.Mth.sin(phase);
+        boolean upright = rope.slope() > 65.0D;
+        float arm = upright ? -2.45F : -1.7F;
+        float leg = upright ? -0.85F : -0.4F;
+        model.rightArm.xRot = arm + step * 0.55F;
+        model.leftArm.xRot = arm - step * 0.55F;
+        model.rightArm.yRot = -0.2F;
+        model.leftArm.yRot = 0.2F;
+        model.rightArm.zRot = -0.08F;
+        model.leftArm.zRot = 0.08F;
+        model.rightLeg.xRot = leg - step * 0.5F;
+        model.leftLeg.xRot = leg + step * 0.5F;
+        model.rightLeg.zRot = -0.05F;
+        model.leftLeg.zRot = 0.05F;
+        model.leftSleeve.copyFrom(model.leftArm);
+        model.rightSleeve.copyFrom(model.rightArm);
+        model.leftPants.copyFrom(model.leftLeg);
+        model.rightPants.copyFrom(model.rightLeg);
+    }
+
     @SubscribeEvent
     public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         var level = net.minecraft.client.Minecraft.getInstance().level;
@@ -201,6 +231,18 @@ public final class SwingPose {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void before(RenderPlayerEvent.Pre event) {
         pushed = false;
+        Player climber = event.getEntity();
+        WebLineEntity rope = climber.onGround() || event.isCanceled() ? null : CableClient.steepNear(climber);
+        if (rope != null) {   // el cuerpo se inclina como el cable
+            Vec3 up = rope.b().subtract(rope.a());
+            var stack = event.getPoseStack();
+            stack.pushPose();
+            stack.translate(0.0D, PIVOT, 0.0D);
+            stack.mulPose(tilt(up.y < 0.0D ? up.scale(-1.0D) : up, 50.0D));
+            stack.translate(0.0D, -PIVOT, 0.0D);
+            pushed = true;
+            return;
+        }
         SlimeGodEntity slime = GloveRender.gloveOf(event.getEntity(), SlimeGodEntity.GLOVE_ON);
         if (slime == null || !slime.isGloveReady() || event.isCanceled()) {
             return;

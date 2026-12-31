@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.slimegod.SlimeGodMod;
 import com.slimegod.client.model.SlimeGodModel;
+import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.WebLineEntity;
 import com.slimegod.entity.appearance.PetColors;
 import net.minecraft.client.model.geom.ModelPart;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -51,7 +53,7 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
         pose.popPose();
     }
 
-    private static void strand(PoseStack pose, MultiBufferSource buffer, int color, Vec3 a, Vec3 b, int index,
+    static void strand(PoseStack pose, MultiBufferSource buffer, int color, Vec3 a, Vec3 b, int index,
                                float thickness, int light) {
         Vec3 d = b.subtract(a);
         float len = (float) d.length();
@@ -73,29 +75,55 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
                        int packedLight) {
         Vec3 origin = cable.getPosition(partialTicks);
         var tied = cable.tied();
+        // El jugador se dibuja entre su posicion anterior y la actual: el cable, igual de "atrasado".
+        float time = partialTicks - 1.0F;
         Vec3 a = tied != null ? tied.getPosition(partialTicks).add(0.0D, tied.getBbHeight() * 0.6D, 0.0D)
-                : cable.a();
-        Vec3 b = cable.b();
+                : cable.a(time);
+        Vec3 b = cable.b(time);
         int color = cable.getColor();
         int light = light(cable, a.lerp(b, 0.5D));
+        float dissolve = cable.dissolveTime(partialTicks);
+
+        // Recien puesto: sale disparado desde la mano hasta el segundo punto.
+        float shot = (cable.tickCount + partialTicks) / 5.0F;
+        Vec3 flying = null;
+        if (shot < 1.0F && cable.level().getEntity(cable.getOwnerEntityId()) instanceof Player owner
+                && GloveRender.gloveOf(owner, SlimeGodEntity.GLOVE_ON) != null) {
+            flying = GloveRender.handPosition(owner, partialTicks).lerp(b, shot);
+        }
+
         int segments = Math.max(2, (int) Math.ceil(a.distanceTo(b) / 0.45D));
         Vec3 previous = a.subtract(origin);
         for (int i = 1; i <= segments; i++) {
             double f = i / (double) segments;
-            Vec3 p = a.lerp(b, f).add(0.0D, tied == null ? cable.offset(f, partialTicks) : 0.0D, 0.0D)
-                    .subtract(origin);
-            strand(pose, buffer, color, previous, p, i, 2.4F, light);
-            if (i % 3 == 0) {
-                blob(pose, buffer, color, p, 3.2F, light);
+            Vec3 p = a.lerp(flying != null ? flying : b, f)
+                    .add(0.0D, tied == null ? cable.offset(f, time) : 0.0D, 0.0D).subtract(origin);
+            float k = dissolve < 0.0F ? 0.0F : dissolve - (i * 37 % 11) * 0.5F;
+            if (k <= 0.0F) {
+                strand(pose, buffer, color, previous, p, i, 2.4F, light);
+                if (i % 3 == 0) {
+                    blob(pose, buffer, color, p, 3.2F, light);
+                }
+            } else if (k < 14.0F) {   // se deshace: gotas que caen y encogen
+                double jitter = ((i * 13 % 7) - 3) * 0.015D * k;
+                blob(pose, buffer, color, previous.lerp(p, 0.5D).add(jitter, -0.012D * k * k, -jitter),
+                        3.6F * (1.0F - k / 14.0F), light);
             }
             previous = p;
         }
-        if (tied == null) {
-            splat(cable, pose, buffer, a, origin);
-        } else {
-            blob(pose, buffer, color, a.subtract(origin), 5.0F, light);
+        if (dissolve < 6.0F) {
+            if (tied == null) {
+                splat(cable, pose, buffer, a, origin);
+            } else {
+                blob(pose, buffer, color, a.subtract(origin), 5.0F, light);
+            }
+            if (flying == null) {
+                splat(cable, pose, buffer, b, origin);
+            }
         }
-        splat(cable, pose, buffer, b, origin);
+        if (flying != null) {
+            blob(pose, buffer, color, flying.subtract(origin), 4.0F, light);
+        }
     }
 
     private static int light(WebLineEntity cable, Vec3 at) {

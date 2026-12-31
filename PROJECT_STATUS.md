@@ -161,3 +161,9 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Habilidad `WEB_CABLE` (requisito: cadena). Aprender ya es con un clic. Árbol: cuelga de la lanza telababa.
 - `entity/WebLineEntity` (choques, rebote, mob atado, 5 min), `manager/CableManager`, `client/web/CableClient` y `CableRender`.
 - Coste 10% de vida (el último deja 1); se recupera al quitarlo. Al expirar NO se devuelve. Caída: el cable absorbe 8 bloques.
+
+## 21. Cable de telababa v2 (entregado, SIN COMPILAR NI PROBAR)
+- Andar hasta 40° de inclinación; más, se trepa (W/S, Salto suelta) con animación.
+- Sin daño de caída salvo que el hundimiento llegue al suelo; el hundimiento depende de velocidad y altura, sincronizado con el jugador.
+- Cable sobre cable (si cae el soporte cae la cadena), telababa enganchable a cables (de cerca, <4,5, el clic los recupera), disparo animado, se deshace al desaparecer.
+- Mobs andan por los cables; mob atado cae con gravedad normal; el slime se queda en el cable al quitar el guante.

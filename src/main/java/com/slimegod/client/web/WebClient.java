@@ -30,6 +30,14 @@ public final class WebClient {
     private static boolean momentum;
     /** Velocidad con la que se lanzo el cable, hasta que se tensa por primera vez (-1 = ya se tenso). */
     private static double carried = -1.0D;
+    /** Si la telababa esta enganchada a un cable: cual, en que punto y lo ultimo avisado al servidor. */
+    private static com.slimegod.entity.WebLineEntity anchorCable;
+    private static double anchorF;
+    private static Vec3 sent = Vec3.ZERO;
+
+    static boolean isAttached() {
+        return anchor != null;
+    }
 
     private WebClient() {}
 
@@ -79,6 +87,17 @@ public final class WebClient {
         if (player.isFallFlying()) {   // colgado no se planea
             player.stopFallFlying();
         }
+        if (anchorCable != null) {   // enganchado a un cable: el punto se mueve con el
+            if (anchorCable.isRemoved() || anchorCable.isDying()) {
+                release();
+                return;
+            }
+            anchor = anchorCable.point(anchorF, 0.0F);
+            if (anchor.distanceTo(sent) > 0.25D) {
+                sent = anchor;
+                send(true, anchor);
+            }
+        }
         swing(player);
     }
 
@@ -106,8 +125,15 @@ public final class WebClient {
     private static void shoot(LocalPlayer player) {
         HitResult hit = player.pick(RANGE, 1.0F, false);
         player.swing(InteractionHand.MAIN_HAND);
-        if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
-            anchor = block.getLocation();
+        Vec3 eye = player.getEyePosition();
+        boolean hitBlock = hit instanceof BlockHitResult && hit.getType() == HitResult.Type.BLOCK;
+        CableClient.Aim cable = CableClient.aim(player, eye, player.getViewVector(1.0F),
+                hitBlock ? eye.distanceTo(hit.getLocation()) : RANGE);
+        if (hitBlock || cable != null) {
+            anchorCable = cable == null ? null : cable.cable();
+            anchorF = cable == null ? 0.0D : cable.f();
+            anchor = cable == null ? hit.getLocation() : cable.point();
+            sent = anchor;
             double distance = player.getEyePosition().distanceTo(anchor);
             double speed = player.getDeltaMovement().length();
             boolean fast = speed > 1.0D;   // en picado no se acorta el cable de golpe: se frenaria en seco
@@ -194,6 +220,7 @@ public final class WebClient {
             send(false, anchor);
         }
         anchor = null;
+        anchorCable = null;
     }
 
     private static void send(boolean attached, Vec3 at) {

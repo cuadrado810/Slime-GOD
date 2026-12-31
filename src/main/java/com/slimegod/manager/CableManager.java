@@ -2,6 +2,7 @@ package com.slimegod.manager;
 
 import com.slimegod.entity.SlimeGodEntity;
 import com.slimegod.entity.WebLineEntity;
+import com.slimegod.network.CablePayload;
 import com.slimegod.registry.ModEntities;
 import com.slimegod.skill.SlimeSkill;
 import net.minecraft.network.chat.Component;
@@ -33,18 +34,27 @@ public final class CableManager {
         return !(mob instanceof Enemy);
     }
 
-    public static void place(ServerPlayer player, SlimeGodEntity slime, int mobId, Vec3 a, Vec3 b) {
+    private static WebLineEntity support(ServerPlayer player, int id) {
+        return id >= 0 && player.level().getEntity(id) instanceof WebLineEntity cable && !cable.isDying()
+                && !cable.isTether() ? cable : null;
+    }
+
+    public static void place(ServerPlayer player, SlimeGodEntity slime, CablePayload p) {
         if (!slime.isGloveReady() || !slime.hasSkill(SlimeSkill.WEB_CABLE)) {
             return;
         }
-        Mob mob = mobId >= 0 && player.level().getEntity(mobId) instanceof Mob found ? found : null;
-        if (mobId >= 0 && (mob == null || !canTie(player, mob))) {
+        Mob mob = p.extra() >= 0 && player.level().getEntity(p.extra()) instanceof Mob found ? found : null;
+        if (p.extra() >= 0 && (mob == null || !canTie(player, mob))) {
             say(player, "hostile");
             return;
         }
-        if (mob != null) {
-            a = mob.position().add(0.0D, mob.getBbHeight() * 0.6D, 0.0D);
-        }
+        WebLineEntity onA = mob == null ? support(player, p.parentA()) : null;
+        WebLineEntity onB = support(player, p.parentB());
+        float fa = Math.max(0.0F, Math.min(1.0F, p.fa()));
+        float fb = Math.max(0.0F, Math.min(1.0F, p.fb()));
+        Vec3 a = mob != null ? WebLineEntity.chest(mob) : onA != null ? onA.point(fa, 0.0F)
+                : new Vec3(p.ax(), p.ay(), p.az());
+        Vec3 b = onB != null ? onB.point(fb, 0.0F) : new Vec3(p.bx(), p.by(), p.bz());
         if (a.distanceTo(b) > MAX_LENGTH || a.distanceTo(b) < 0.5D || player.position().distanceTo(b) > 72.0D
                 || player.position().distanceTo(a) > 72.0D) {
             say(player, "too_long");
@@ -61,43 +71,51 @@ public final class CableManager {
         if (cable == null) {
             return;
         }
-        cable.setup(a, b, slime.getColor(), player.getUUID(), cost, mob);
+        cable.setup(a, b, slime.getColor(), player, cost, mob, onA, fa, onB, fb);
         player.serverLevel().addFreshEntity(cable);
         slime.setHealth(health - cost);
         slime.playSound(SoundEvents.SLIME_ATTACK, 0.8F, 1.3F);
         SlimeManager.saveSnapshot(slime);
     }
 
-    /** Clic derecho con el guante sobre un cable propio: vuelve al slime con la vida que costo. */
+    /** Recuperar un cable propio: vuelve al slime la vida de ese y de todos los que colgaban de el. */
     public static void remove(ServerPlayer player, WebLineEntity cable) {
-        if (!player.getUUID().equals(cable.getOwnerId()) || player.position().distanceTo(cable.position()) > 72.0D) {
+        if (cable.isDying() || !player.getUUID().equals(cable.getOwnerId())) {
             return;
         }
         for (SlimeGodEntity slime : player.serverLevel().getEntitiesOfClass(SlimeGodEntity.class,
                 player.getBoundingBox().inflate(96.0D))) {
             if (slime.isOwnedBy(player) && !slime.isDefeated() && slime.getGlovePhase() != SlimeGodEntity.GLOVE_NONE) {
-                slime.heal(cable.getCost());
+                float back = 0.0F;
+                for (WebLineEntity part : cable.chain()) {
+                    if (player.getUUID().equals(part.getOwnerId())) {
+                        back += part.getCost();
+                    }
+                }
+                slime.heal(back);
                 slime.playSound(SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 1.3F);
                 SlimeManager.saveSnapshot(slime);
-                cable.discard();
+                cable.dissolve();
                 return;
             }
         }
     }
 
-    /** El jugador esta encima del cable: si venia cayendo, se hunde y absorbe parte del golpe. */
+    /** El jugador esta en el cable. Si venia cayendo se hunde; solo hay dano si llega a tocar el suelo. */
     public static void touch(ServerPlayer player, WebLineEntity cable, float f, float depth) {
-        Vec3 point = cable.a().lerp(cable.b(), Math.max(0.0F, Math.min(1.0F, f)));
-        if (player.position().distanceTo(point) > 8.0D) {
+        f = Math.max(0.0F, Math.min(1.0F, f));
+        Vec3 point = cable.a().lerp(cable.b(), f);
+        if (cable.isDying() || player.position().distanceTo(point) > 16.0D) {
             return;
-        }
-        if (depth > 0.0F) {
-            cable.impact(f, Math.min(4.0F, depth));
         }
         float fall = player.fallDistance;
         player.resetFallDistance();
-        if (fall > WebLineEntity.FALL_ABSORB + 3.0F) {
-            player.causeFallDamage(fall - WebLineEntity.FALL_ABSORB, 1.0F, player.damageSources().fall());
+        if (depth > 0.0F) {
+            depth = Math.min(14.0F, depth);
+            cable.impact(f, depth);
+            if (cable.reachesGround(f, depth)) {
+                player.causeFallDamage(fall, 1.0F, player.damageSources().fall());
+            }
         }
     }
 }

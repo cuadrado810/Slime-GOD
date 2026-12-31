@@ -1062,11 +1062,14 @@ public class SlimeGodEntity extends TamableAnimal {
                 || this.getOwner().position().distanceTo(anchor) > 72.0D)) {
             return;
         }
+        boolean already = this.isWebAttached();
         this.entityData.set(DATA_WEB, attached);
         if (attached) {
             this.entityData.set(DATA_WEB_POS, anchor.toVector3f());
-            this.entityData.set(DATA_WEB_START, this.level().getGameTime());
-            this.playSound(SoundEvents.SLIME_ATTACK, 0.8F, 1.6F);
+            if (!already) {   // si ya estaba enganchado solo se mueve el punto (cable que rebota)
+                this.entityData.set(DATA_WEB_START, this.level().getGameTime());
+                this.playSound(SoundEvents.SLIME_ATTACK, 0.8F, 1.6F);
+            }
         }
     }
 

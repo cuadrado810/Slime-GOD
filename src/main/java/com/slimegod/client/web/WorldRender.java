@@ -56,8 +56,9 @@ public final class WorldRender {
             }
             drawn = true;
         }
-        if (mc.player != null && CableClient.renderMarker(pose, buffer, camera, 0x4FB8FF,
-                LevelRenderer.getLightColor(mc.level, BlockPos.containing(mc.player.getEyePosition())))) {
+        if (mc.player != null && CableClient.renderPending(pose, buffer, camera,
+                com.slimegod.entity.appearance.PetColors.DEFAULT_COLOR,
+                LevelRenderer.getLightColor(mc.level, BlockPos.containing(mc.player.getEyePosition())), partial)) {
             drawn = true;
         }
         if (drawn) {
