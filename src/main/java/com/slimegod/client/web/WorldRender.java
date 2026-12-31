@@ -56,6 +56,10 @@ public final class WorldRender {
             }
             drawn = true;
         }
+        if (mc.player != null && CableClient.renderMarker(pose, buffer, camera, 0x4FB8FF,
+                LevelRenderer.getLightColor(mc.level, BlockPos.containing(mc.player.getEyePosition())))) {
+            drawn = true;
+        }
         if (drawn) {
             buffer.endBatch();
         }

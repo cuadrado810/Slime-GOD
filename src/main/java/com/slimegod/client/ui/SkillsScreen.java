@@ -26,6 +26,7 @@ public class SkillsScreen extends Screen {
     private static final ResourceLocation SWORD_ART = SlimeGodMod.id("textures/gui/skill_sword.png");
     private static final ResourceLocation HELMET_ART = SlimeGodMod.id("textures/gui/skill_helmet.png");
     private static final ResourceLocation WEB_ART = SlimeGodMod.id("textures/gui/skill_web.png");
+    private static final ResourceLocation CABLE_ART = SlimeGodMod.id("textures/gui/skill_cable.png");
     private static final int W = 320;
     private static final int H = 200;
     private static final int PANEL_W = 150;
@@ -94,13 +95,18 @@ public class SkillsScreen extends Screen {
 
     /** Centro de cada habilidad: una al lado de la otra (ninguna pide requisitos). */
     private int nodeX(SlimeSkill which) {
-        return this.left + 16 + this.treeWidth(this.slide()) / 2 + (which.ordinal() - 1) * 44;
+        return this.left + 16 + this.treeWidth(this.slide()) / 2 + (which == SlimeSkill.WEB_CABLE ? 1 : which.ordinal() - 1) * 44;
+    }
+
+    /** El cable cuelga de la lanza telababa: va en una segunda fila. */
+    private int nodeY(SlimeSkill which) {
+        return this.top + (which == SlimeSkill.WEB_CABLE ? 137 : 85);
     }
 
     /** Habilidad bajo el raton, o null. */
     private SlimeSkill nodeAt(double mouseX, double mouseY) {
         for (SlimeSkill which : SlimeSkill.values()) {
-            if (Math.abs(mouseX - this.nodeX(which)) <= 18 && Math.abs(mouseY - (this.top + 111)) <= 18) {
+            if (Math.abs(mouseX - this.nodeX(which)) <= 18 && Math.abs(mouseY - this.nodeY(which)) <= 18) {
                 return which;
             }
         }
@@ -130,8 +136,10 @@ public class SkillsScreen extends Screen {
                 return true;
             }
             if (this.overButton(mouseX, mouseY) && !this.learned() && this.hasRequirement()) {
-                this.holding = true;
-                this.holdStart = Util.getMillis();
+                PacketDistributor.sendToServer(new LearnSkillPayload(this.slime.getId(), this.skill.ordinal()));
+                this.requested.add(this.skill);
+                this.celebrate = 30;
+                this.play(SoundEvents.PLAYER_LEVELUP, 1.0F);
                 return true;
             }
         }
@@ -214,16 +222,19 @@ public class SkillsScreen extends Screen {
         // Arbol: de momento una sola habilidad en el centro.
         int treeW = this.treeWidth(p);
         UiDraw.panel(g, this.left + 16, this.top + 32, treeW, 158, 0xF0122E6E, UiDraw.BORDER);
-        int cy = this.top + 111;
+        g.fill(this.nodeX(SlimeSkill.WEB_SHOOTER) - 1, this.nodeY(SlimeSkill.WEB_SHOOTER) + 18,
+                this.nodeX(SlimeSkill.WEB_SHOOTER) + 1, this.nodeY(SlimeSkill.WEB_CABLE) - 18, UiDraw.BORDER);
         for (SlimeSkill which : SlimeSkill.values()) {
             int cx = this.nodeX(which);
+            int cy = this.nodeY(which);
             boolean active = this.nodeAt(mouseX, mouseY) == which || this.open && this.skill == which;
             int border = this.learned(which) ? 0xFF8CFF9B : active ? 0xFFFFFFFF : UiDraw.BORDER;
             UiDraw.panel(g, cx - 18, cy - 18, 36, 36, active ? 0xFF2A6FE0 : 0xFF1F55B8, border);
             g.pose().pushPose();
             g.pose().translate(cx, cy, 0);
             g.pose().scale(1.75F, 1.75F, 1.0F);
-            g.renderItem(new ItemStack(which == SlimeSkill.WEB_SHOOTER ? Items.COBWEB
+            g.renderItem(new ItemStack(which == SlimeSkill.WEB_CABLE ? Items.CHAIN
+                    : which == SlimeSkill.WEB_SHOOTER ? Items.COBWEB
                     : which == SlimeSkill.ARMOR_ASSIMILATION ? Items.IRON_HELMET : Items.WOODEN_SWORD), -8, -8);
             g.pose().popPose();
         }
@@ -247,7 +258,8 @@ public class SkillsScreen extends Screen {
         int viewTop = this.top + VIEW_Y;
         g.enableScissor(x + 4, viewTop, x + PANEL_W - 4, viewTop + VIEW_H);
         int y = viewTop - this.scroll;
-        UiDraw.image(g, this.skill == SlimeSkill.WEB_SHOOTER ? WEB_ART
+        UiDraw.image(g, this.skill == SlimeSkill.WEB_CABLE ? CABLE_ART
+                : this.skill == SlimeSkill.WEB_SHOOTER ? WEB_ART
                 : this.skill == SlimeSkill.ARMOR_ASSIMILATION ? HELMET_ART : SWORD_ART, x + 27, y, 0, 0, 96, 56, 96, 56);
         y += 60;
         y = this.paragraph(g, text("skill." + this.skill.key()), x + 8, y, 0xFFFFFFFF) + 4;

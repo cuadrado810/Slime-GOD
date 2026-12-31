@@ -10,7 +10,8 @@ import net.minecraft.world.item.Items;
 public enum SlimeSkill {
     SWORD_ASSIMILATION("sword"),
     ARMOR_ASSIMILATION("helmet"),
-    WEB_SHOOTER("web");
+    WEB_SHOOTER("web"),
+    WEB_CABLE("cable");
 
     private final String key;
 
@@ -20,7 +21,7 @@ public enum SlimeSkill {
 
     /** Objeto que se gasta al aprenderla, o null si no pide nada. */
     public Item requirement() {
-        return this == WEB_SHOOTER ? Items.COBWEB : null;
+        return this == WEB_SHOOTER ? Items.COBWEB : this == WEB_CABLE ? Items.CHAIN : null;
     }
 
     /** Nombre corto, usado en las traducciones (gui.slimegod.skill.<key>...). */

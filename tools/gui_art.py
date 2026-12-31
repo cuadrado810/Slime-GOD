@@ -184,3 +184,15 @@ for x in range(8,24,2):
 d.rectangle([14,15,15,18],fill=(18,35,100,255)); d.rectangle([19,14,20,17],fill=(18,35,100,255))
 for x,y in [(27,20),(6,8),(33,22),(17,6)]: d.rectangle([x,y,x+1,y+1],fill=(150,230,255,255))
 a.resize((96,56),0).save(OUT+'skill_web.png')
+
+# ---- cable de telababa: dos paredes unidas, con alguien encima
+a=Image.new('RGBA',(48,28)); d=ImageDraw.Draw(a)
+for x0 in (0,40): d.rectangle([x0,10,x0+7,27],fill=(120,130,150,255)); d.rectangle([x0,10,x0+7,11],fill=(160,170,190,255))
+pts=[(x,13+round(5*(1-((x-23.5)/16)**2))) for x in range(7,41)]
+for x,y in pts: d.rectangle([x,y,x,y+1],fill=(120,215,255,255) if x%5 else (190,240,255,255))
+for cx in (7,40):
+    for dx,dy in [(-2,-2),(2,-2),(-2,2),(2,2),(0,0),(1,0),(0,1),(1,1)]: d.point((cx+dx,13+dy),fill=(160,230,255,255))
+d.rectangle([21,6,26,11],fill=(235,190,150,255)); d.rectangle([21,11,26,15],fill=(200,70,70,255))
+d.rectangle([21,15,22,17],fill=(50,60,110,255)); d.rectangle([25,15,26,17],fill=(50,60,110,255))
+d.point((22,8),fill=(20,30,60,255)); d.point((25,8),fill=(20,30,60,255))
+a.resize((96,56),0).save(OUT+'skill_cable.png')

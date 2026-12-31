@@ -156,3 +156,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 
 ## 19. Telababa v4 (entregada, SIN PROBAR)
 - Picado gradual y mirando hacia abajo; cuerpo gira 360° alrededor del enganche; colgado sin pulsar W se va parando; el picado pasa su velocidad al balanceo; el FOV se abre con la velocidad.
+
+## 20. Cable de telababa (entregado, SIN COMPILAR NI PROBAR)
+- Habilidad `WEB_CABLE` (requisito: cadena). Aprender ya es con un clic. Árbol: cuelga de la lanza telababa.
+- `entity/WebLineEntity` (choques, rebote, mob atado, 5 min), `manager/CableManager`, `client/web/CableClient` y `CableRender`.
+- Coste 10% de vida (el último deja 1); se recupera al quitarlo. Al expirar NO se devuelve. Caída: el cable absorbe 8 bloques.

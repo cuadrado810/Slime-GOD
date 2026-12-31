@@ -82,5 +82,15 @@
   "gui.slimegod.skill.web": "Goo web shooter",
   "gui.slimegod.skill.web.desc": "Your slime wraps your hand like a glove and shoots goo lines so you can swing.",
   "gui.slimegod.skill.web.warning": "Learning it consumes the cobweb.",
-  "gui.slimegod.skill.web.use": "With an empty hand, hold right-click on your slime for 1 second. Wearing the glove, right-click shoots a line at a block (range 64) and Jump releases it. In the air, look down to dive and build momentum. Switch hotbar slot to remove the glove."
+  "gui.slimegod.skill.web.use": "With an empty hand, hold right-click on your slime for 1 second. Wearing the glove, right-click shoots a line at a block (range 64) and Jump releases it. In the air, look down to dive and build momentum. Switch hotbar slot to remove the glove.",
+  "gui.slimegod.skill.cable": "Goo cable",
+  "gui.slimegod.skill.cable.desc": "Your slime leaves a piece of itself as a cable between two points: walk on it, block passages, break falls or tie mobs.",
+  "gui.slimegod.skill.cable.warning": "Learning it consumes the chain.",
+  "gui.slimegod.skill.cable.use": "Requires the web shooter. With the glove, Shift + right-click one point and then another. To tie a peaceful mob, click it first. Each cable uses 10% of the slime's health; right-click a cable to take it back. They last 5 minutes.",
+  "message.slimegod.cable.first": "First point set. Shift + click the second.",
+  "message.slimegod.cable.mob_first": "Now Shift + click where to tie it.",
+  "message.slimegod.cable.no_mass": "The slime does not have enough mass",
+  "message.slimegod.cable.hostile": "You cannot tie that mob",
+  "message.slimegod.cable.too_long": "The cable does not reach that far",
+  "entity.slimegod.web_line": "Goo cable"
 }

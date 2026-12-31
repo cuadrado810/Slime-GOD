@@ -50,12 +50,17 @@ public final class WebClient {
         // Si el guante aun se esta formando, el clic que lo activo no cuenta como disparo.
         wasUse = use;
         wasJump = jump;
+        if (glove == null) {
+            CableClient.cancel();   // sin guante se olvida el primer punto
+        }
         if (glove == null || mc.screen != null) {
             release();   // avisa al servidor: si no, seguiria "colgado" y sin dano de caida
             return;
         }
         if (usePressed && glove.isGloveReady() && player.getMainHandItem().isEmpty()) {
-            shoot(player);
+            if (!CableClient.use(player, glove)) {
+                shoot(player);
+            }
         }
         if (anchor == null) {
             keepMomentum(player);
@@ -257,7 +262,7 @@ public final class WebClient {
         pose.translate(side * 5.0F / 16.0F, -2.0F / 16.0F, 0.0F);
         // Donde queda la punta del brazo: el brazo cuelga de (-5, 2) y el guante llega 9.8 pixeles mas alla.
         GloveRender.firstPersonTip = pose.last().pose().transformPosition(
-                new org.joml.Vector3f(side * -6.0F / 16.0F, 11.8F / 16.0F, 0.0F));
+                new org.joml.Vector3f(side * -6.97F / 16.0F, 11.65F / 16.0F, 0.0F));   // cuenta el leve giro del brazo
         if (right) {
             renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
         } else {

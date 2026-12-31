@@ -22,6 +22,15 @@ public class ModEntities {
                             .build("slime_god"));
 
     /** La pelota cuando va volando. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.slimegod.entity.WebLineEntity>> WEB_LINE =
+            ENTITY_TYPES.register("web_line", () ->
+                    EntityType.Builder.<com.slimegod.entity.WebLineEntity>of(
+                                    com.slimegod.entity.WebLineEntity::new, MobCategory.MISC)
+                            .sized(0.2F, 0.2F)
+                            .clientTrackingRange(8)
+                            .updateInterval(2)
+                            .build("web_line"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<PlayBallEntity>> PLAY_BALL =
             ENTITY_TYPES.register("play_ball", () ->
                     EntityType.Builder.<PlayBallEntity>of(PlayBallEntity::new, MobCategory.MISC)

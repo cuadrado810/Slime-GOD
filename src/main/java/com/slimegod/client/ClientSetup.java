@@ -39,5 +39,6 @@ public class ClientSetup {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SLIME_GOD.get(), SlimeGodRenderer::new);
         event.registerEntityRenderer(ModEntities.PLAY_BALL.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(ModEntities.WEB_LINE.get(), com.slimegod.client.web.CableRender::new);
     }
 }
