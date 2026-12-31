@@ -167,3 +167,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Sin daño de caída salvo que el hundimiento llegue al suelo; el hundimiento depende de velocidad y altura, sincronizado con el jugador.
 - Cable sobre cable (si cae el soporte cae la cadena), telababa enganchable a cables (de cerca, <4,5, el clic los recupera), disparo animado, se deshace al desaparecer.
 - Mobs andan por los cables; mob atado cae con gravedad normal; el slime se queda en el cable al quitar el guante.
+
+## 22. Cables v3 (entregado, SIN PROBAR)
+- Trepar sin deriva; A/D giran; Salto se lanza de espaldas. Trampolín tras caída alta. Clic derecho en mob atado lo suelta.
+- Se deshace si se rompe el bloque de apoyo (sin devolver vida). Curvatura según velocidad y altura, menor junto a los extremos.
+- Mobs saltan cables de hasta 1 bloque, no se quedan en cables bajos; animales siguen su comida sobre el cable.

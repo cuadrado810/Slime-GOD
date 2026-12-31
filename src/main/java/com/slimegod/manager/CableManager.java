@@ -101,17 +101,25 @@ public final class CableManager {
         }
     }
 
+    /** Clic derecho con el guante en un mob atado: recupera todos sus cables. */
+    public static void untie(ServerPlayer player, Mob mob) {
+        for (WebLineEntity cable : player.serverLevel().getEntities(ModEntities.WEB_LINE.get(),
+                c -> !c.isDying() && mob.getUUID().equals(c.getMobId()))) {
+            remove(player, cable);
+        }
+    }
+
     /** El jugador esta en el cable. Si venia cayendo se hunde; solo hay dano si llega a tocar el suelo. */
     public static void touch(ServerPlayer player, WebLineEntity cable, float f, float depth) {
         f = Math.max(0.0F, Math.min(1.0F, f));
         Vec3 point = cable.a().lerp(cable.b(), f);
-        if (cable.isDying() || player.position().distanceTo(point) > 16.0D) {
+        if (cable.isDying() || player.position().distanceTo(point) > 40.0D) {
             return;
         }
         float fall = player.fallDistance;
         player.resetFallDistance();
         if (depth > 0.0F) {
-            depth = Math.min(14.0F, depth);
+            depth = Math.min(30.0F, depth);
             cable.impact(f, depth);
             if (cable.reachesGround(f, depth)) {
                 player.causeFallDamage(fall, 1.0F, player.damageSources().fall());

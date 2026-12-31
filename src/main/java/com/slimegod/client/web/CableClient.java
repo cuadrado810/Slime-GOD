@@ -48,6 +48,8 @@ public final class CableClient {
     private static int riding = -1;
     private static int timer;
     private static WebLineEntity climbing;
+    /** Altura a lo largo del cable (0 a 1) mientras se trepa. */
+    private static double climbF;
     private static Vec3 side = Vec3.ZERO;
     private static int cooldown;
     private static boolean wasJump;
@@ -88,12 +90,25 @@ public final class CableClient {
         return best;
     }
 
+    private static boolean isTied(Player player, Entity mob) {
+        return !player.level().getEntitiesOfClass(WebLineEntity.class, player.getBoundingBox().inflate(48.0D),
+                c -> !c.isDying() && c.tied() == mob).isEmpty();
+    }
+
     /** Clic derecho con el guante. Devuelve true si era cosa de los cables (y no hay que lanzar telababa). */
     static boolean use(LocalPlayer player, SlimeGodEntity glove) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
         if (!player.isShiftKeyDown() || !glove.hasSkill(SlimeSkill.WEB_CABLE)) {
             cancel();
+            Vec3 reach = eye.add(look.scale(6.0D));
+            EntityHitResult tied = ProjectileUtil.getEntityHitResult(player, eye, reach,
+                    new AABB(eye, reach).inflate(1.0D), e -> e instanceof Mob && isTied(player, e), 36.0D);
+            if (tied != null) {
+                send(CablePayload.UNTIE, tied.getEntity().getId(), -1, Vec3.ZERO, Vec3.ZERO, -1, 0.0F, -1, 0.0F);
+                player.swing(InteractionHand.MAIN_HAND);
+                return true;
+            }
             Aim close = aim(player, eye, look, TAKE_REACH);
             if (close == null) {
                 return false;
@@ -225,16 +240,28 @@ public final class CableClient {
         }
         Vec3 previous = new Vec3(player.xo, player.yo, player.zo);
         double speed = previous.y - player.getY();
+        // Trampolin: saltar mientras el cable rebota de una caida grande lanza mas alto.
+        if (riding >= 0 && jump && player.level().getEntity(riding) instanceof WebLineEntity bouncing) {
+            double boost = bouncing.bounceBoost();
+            if (boost > 0.0D) {
+                touch(bouncing, project(bouncing, player.position()), 0.0F);
+                Vec3 v = player.getDeltaMovement();
+                player.setDeltaMovement(v.x, boost, v.z);
+                player.setOnGround(false);
+                player.resetFallDistance();
+                riding = -1;
+                return;
+            }
+        }
         if (climbing == null && cooldown == 0 && (!player.onGround() || player.input.up)) {
             WebLineEntity grab = steepNear(player);
             if (grab != null) {
                 climbing = grab;
-                Vec3 out = player.position().subtract(grab.point(project(grab, player.position().add(0, 1.1D, 0)), 0));
-                out = new Vec3(out.x, 0.0D, out.z);
-                side = out.lengthSqr() < 1.0E-4D
-                        ? Vec3.directionFromRotation(0.0F, player.getYRot()).scale(-1.0D) : out.normalize();
-                float depth = WebLineEntity.depthFor(speed, player.fallDistance);
                 double f = project(grab, player.position().add(0.0D, 1.1D, 0.0D));
+                climbF = f;
+                side = across(grab, player.position().add(0.0D, 1.1D, 0.0D).subtract(grab.point(f, 0.0F)),
+                        Vec3.directionFromRotation(0.0F, player.getYRot()).scale(-1.0D));
+                float depth = WebLineEntity.depthFor(speed, player.fallDistance);
                 if (depth > 0.0F) {
                     grab.predictImpact((float) f, depth);
                 }
@@ -268,30 +295,53 @@ public final class CableClient {
         riding = now;
     }
 
-    /** Agarrado al cable: W sube, S baja, Salto se suelta. */
+    /** Direccion del cable, siempre hacia arriba. */
+    private static Vec3 upAlong(WebLineEntity cable) {
+        Vec3 d = cable.b().subtract(cable.a()).normalize();
+        return d.y < 0.0D ? d.scale(-1.0D) : d;
+    }
+
+    /** El lado del cable en el que esta el jugador: perpendicular al cable. */
+    private static Vec3 across(WebLineEntity cable, Vec3 wanted, Vec3 fallback) {
+        Vec3 axis = upAlong(cable);
+        Vec3 out = wanted.subtract(axis.scale(wanted.dot(axis)));
+        if (out.lengthSqr() < 1.0E-4D) {
+            out = fallback.subtract(axis.scale(fallback.dot(axis)));
+        }
+        return out.lengthSqr() < 1.0E-4D ? new Vec3(1.0D, 0.0D, 0.0D) : out.normalize();
+    }
+
+    /** Agarrado al cable: W sube, S baja, A y D giran a su alrededor, Salto se lanza de espaldas. */
     private static void climb(LocalPlayer player, boolean jumpPressed) {
         WebLineEntity cable = climbing;
         if (cable.isRemoved() || cable.isDying() || cable.slope() <= WebLineEntity.WALKABLE_DEGREES) {
             climbing = null;
             return;
         }
+        Vec3 away = new Vec3(side.x, 0.0D, side.z);
+        away = away.lengthSqr() < 1.0E-4D ? Vec3.directionFromRotation(0.0F, player.getYRot()) : away.normalize();
         if (jumpPressed) {
             climbing = null;
             cooldown = 10;
-            player.setDeltaMovement(side.x * 0.2D, 0.42D, side.z * 0.2D);
+            player.setDeltaMovement(away.x * 0.6D, 0.5D, away.z * 0.6D);
             return;
         }
-        double f = project(cable, player.position().add(0.0D, 1.1D, 0.0D));
+        int turn = player.input.left ? -1 : player.input.right ? 1 : 0;
+        if (turn != 0) {
+            Vec3 axis = upAlong(cable);
+            double angle = turn * 0.13D;
+            side = side.scale(Math.cos(angle)).add(axis.cross(side).scale(Math.sin(angle))).normalize();
+        }
         double length = Math.max(0.5D, cable.a().distanceTo(cable.b()));
         int upwards = cable.b().y >= cable.a().y ? 1 : -1;
         int input = player.input.up ? 1 : player.input.down ? -1 : 0;
         double speed = 0.18D - 0.07D * (cable.slope() - WebLineEntity.WALKABLE_DEGREES) / 50.0D;
-        double next = f + input * upwards * speed / length;
+        double next = climbF + input * upwards * speed / length;
         if (next < 0.0D || next > 1.0D) {   // fin del cable: arriba da un salto para subirse
             climbing = null;
             cooldown = 10;
             if (input > 0) {
-                player.setDeltaMovement(-side.x * 0.3D, 0.5D, -side.z * 0.3D);
+                player.setDeltaMovement(-away.x * 0.3D, 0.5D, -away.z * 0.3D);
             }
             return;
         }
@@ -300,11 +350,12 @@ public final class CableClient {
             cooldown = 10;
             return;
         }
+        climbF = next;   // la altura se guarda: recalcularla hacia que subiera o bajara solo
         Vec3 target = cable.point(next, 0.0F).add(side.scale(0.35D)).add(0.0D, -1.1D, 0.0D);
         player.move(MoverType.SELF, target.subtract(player.position()));
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
-        player.yBodyRot = (float) Math.toDegrees(Math.atan2(side.x, -side.z));   // de cara al cable
+        player.yBodyRot = (float) Math.toDegrees(Math.atan2(away.x, -away.z));   // de cara al cable
         if (++timer % 5 == 0) {
             touch(cable, next, 0.0F);
         }

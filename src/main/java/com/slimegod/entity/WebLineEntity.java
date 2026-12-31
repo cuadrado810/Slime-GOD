@@ -1,5 +1,10 @@
 package com.slimegod.entity;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import com.slimegod.registry.ModEntities;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -68,6 +73,8 @@ public class WebLineEntity extends Entity {
     }
 
     private UUID owner, mob, parentA, parentB;
+    /** Bloques en los que esta pegado cada extremo (null si no es un bloque). */
+    private BlockPos blockA, blockB;
     private double tetherLength;
     private float cost;
     private int age, dyingTicks, missingParent;
@@ -127,11 +134,34 @@ public class WebLineEntity extends Entity {
             this.entityData.set(DATA_PARENT_A, onA.getId());
             this.entityData.set(DATA_FA, fa);
         }
+        this.blockA = tied == null && onA == null ? this.supportAt(a) : null;
+        this.blockB = onB == null ? this.supportAt(b) : null;
         if (onB != null) {
             this.parentB = onB.getUUID();
             this.entityData.set(DATA_PARENT_B, onB.getId());
             this.entityData.set(DATA_FB, fb);
         }
+    }
+
+    private static boolean solid(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock);
+    }
+
+    /** El bloque que toca ese punto de la superficie. */
+    private BlockPos supportAt(Vec3 p) {
+        for (Direction d : Direction.values()) {
+            BlockPos pos = BlockPos.containing(p.add(d.getStepX() * 0.05D, d.getStepY() * 0.05D,
+                    d.getStepZ() * 0.05D));
+            if (solid(this.level(), pos)) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private boolean lost(BlockPos pos) {
+        return pos != null && this.level().isLoaded(pos) && !solid(this.level(), pos);
     }
 
     // ------------------------------------------------------------------ datos
@@ -209,28 +239,31 @@ public class WebLineEntity extends Entity {
         if (fallSpeed < 0.45D && fallDistance < 1.5F) {
             return 0.0F;
         }
-        return (float) Math.min(14.0D, fallSpeed * 2.8D + Math.sqrt(Math.max(0.0F, fallDistance)) * 0.5D);
+        return (float) Math.min(30.0D, fallSpeed * fallSpeed * 0.9D + fallSpeed * 0.8D + fallDistance * 0.06D);
     }
 
-    private float limit(float depth) {
-        return (float) Math.min(depth, Math.max(1.5D, this.a().distanceTo(this.b()) * 0.6D));
+    /** Como una cuerda de verdad: cede mucho en el centro y casi nada junto a donde esta sujeta. */
+    private float limit(float depth, float f) {
+        double length = this.a().distanceTo(this.b());
+        double toEnd = Math.min(f, 1.0F - f) * length;
+        return (float) Math.min(depth, Math.min(Math.max(1.5D, length * 0.9D), Math.max(0.3D, toEnd * 1.1D)));
     }
 
     private void startHit(float f, float depth) {
-        this.hitAt = Math.max(0.08F, Math.min(0.92F, f));
+        this.hitAt = Math.max(0.03F, Math.min(0.97F, f));
         this.hitDepth = depth;
         this.hitStart = this.now();
     }
 
     /** En el cliente del que cae: rebota ya, sin esperar al servidor. */
     public void predictImpact(float f, float depth) {
-        this.startHit(f, this.limit(depth));
+        this.startHit(f, this.limit(depth, f));
         this.predictedAt = clientTicks;
     }
 
     /** En el servidor: rebota y avisa a los clientes. */
     public void impact(float f, float depth) {
-        this.startHit(f, this.limit(depth));
+        this.startHit(f, this.limit(depth, f));
         this.entityData.set(DATA_HIT_AT, this.hitAt);
         this.entityData.set(DATA_HIT_DEPTH, this.hitDepth);
         this.entityData.set(DATA_HIT_SEQ, this.entityData.get(DATA_HIT_SEQ) + 1);
@@ -264,6 +297,20 @@ public class WebLineEntity extends Entity {
         return -this.hitDepth * Math.exp(-t / (half * 1.4D)) * Math.sin(t * Math.PI / half) * shape;
     }
 
+    /** Impulso extra al saltar mientras rebota de una caida grande; 0 si no toca. */
+    public double bounceBoost() {
+        if (this.hitStart < 0L || this.hitDepth < 3.0F) {
+            return 0.0D;
+        }
+        double t = this.now() - this.hitStart;
+        double half = 9.0D + this.hitDepth * 0.8D;
+        return t > half * 0.25D && t < half * 2.2D ? Math.min(2.4D, 0.4D + this.hitDepth * 0.11D) : 0.0D;
+    }
+
+    public UUID getMobId() {
+        return this.mob;
+    }
+
     public Vec3 point(double f, float partialTicks) {
         return this.a(partialTicks).lerp(this.b(partialTicks), f).add(0.0D, this.offset(f, partialTicks), 0.0D);
     }
@@ -271,7 +318,7 @@ public class WebLineEntity extends Entity {
     /** true si al hundirse tanto se llega al suelo: entonces el cable no frena la caida. */
     public boolean reachesGround(float f, float depth) {
         Vec3 from = this.a().lerp(this.b(), f).add(0.0D, -0.2D, 0.0D);
-        Vec3 to = from.add(0.0D, -this.limit(depth) * 0.7D, 0.0D);
+        Vec3 to = from.add(0.0D, -this.limit(depth, f) * 0.7D, 0.0D);
         return this.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
                 .getType() != HitResult.Type.MISS;
     }
@@ -314,14 +361,28 @@ public class WebLineEntity extends Entity {
                 continue;
             }
             double top = p.y + RADIUS;
-            boolean fromAbove = riding ? here && Math.abs(pos.y - top) < 2.5D
+            boolean fromAbove = riding ? here && Math.abs(pos.y - top) < 3.5D
                     : previous.y >= top - 0.4D && pos.y <= top + 0.05D;
-            if (walkable && fromAbove && entity.getDeltaMovement().y <= (riding ? 0.1D : 0.02D)) {
+            // Un mob no se queda encima de un cable pegado al suelo: lo pasa o lo salta.
+            boolean hurdle = entity instanceof Mob && this.nearGround(p);
+            if (hurdle && top <= pos.y + STEP) {
+                continue;
+            }
+            if (walkable && !hurdle && fromAbove && entity.getDeltaMovement().y <= (riding ? 0.1D : 0.02D)) {
                 if (top > standY) {
                     standY = top;
                     standF = f;
                 }
             } else if (here && top > pos.y + STEP && p.y - RADIUS < pos.y + entity.getBbHeight()) {
+                if (entity instanceof Mob jumper && top <= pos.y + 1.3D) {   // hasta un bloque: lo salta
+                    if (jumper.onGround() && moved > 4.0E-4D) {
+                        jumper.getJumpControl().jump();
+                        double speed = Math.sqrt(moved);
+                        jumper.setDeltaMovement(jumper.getDeltaMovement().add(mx / speed * 0.15D, 0.0D,
+                                mz / speed * 0.15D));
+                    }
+                    continue;
+                }
                 double distance = (pos.x - p.x) * (pos.x - p.x) + (pos.z - p.z) * (pos.z - p.z);
                 if (distance < wallDistance) {
                     wallDistance = distance;
@@ -351,6 +412,11 @@ public class WebLineEntity extends Entity {
             }
         }
         return -1.0D;
+    }
+
+    private boolean nearGround(Vec3 p) {
+        return this.level().clip(new ClipContext(p.add(0.0D, -0.15D, 0.0D), p.add(0.0D, -1.4D, 0.0D),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS;
     }
 
     // ------------------------------------------------------------------ servidor
@@ -415,7 +481,8 @@ public class WebLineEntity extends Entity {
             }
             return;
         }
-        if (++this.age > LIFETIME_TICKS || !this.followParents()) {
+        if (++this.age > LIFETIME_TICKS || !this.followParents()
+                || this.age % 5 == 0 && (this.lost(this.blockA) || this.lost(this.blockB))) {
             this.dissolve();
             return;
         }
@@ -480,6 +547,13 @@ public class WebLineEntity extends Entity {
                 && pet.getOwner().distanceTo(mob) > 2.5F) {
             goal = pet.getOwner();
         }
+        if (goal == null && mob instanceof Animal animal) {   // le ensenan su comida
+            Player tempter = this.level().getNearestPlayer(mob, 12.0D);
+            if (tempter != null && (animal.isFood(tempter.getMainHandItem())
+                    || animal.isFood(tempter.getOffhandItem()))) {
+                goal = tempter;
+            }
+        }
         if (goal != null) {
             Vec3 along = b.subtract(a);
             double target = Math.max(0.0D, Math.min(1.0D, goal.position().subtract(a).dot(along) / along.lengthSqr()));
@@ -493,8 +567,11 @@ public class WebLineEntity extends Entity {
         }
         double next = rider.f + rider.direction * speed / length;
         if (next < 0.0D || next > 1.0D) {
-            if (goal != null) {
-                return false;   // llego al extremo: baja a tierra
+            Vec3 end = next < 0.0D ? a : b;
+            if (goal != null && this.nearGround(end.add(0.0D, 0.1D, 0.0D))) {   // hay suelo: se baja
+                Vec3 out = b.subtract(a).scale(rider.direction).multiply(1.0D, 0.0D, 1.0D).normalize();
+                mob.move(MoverType.SELF, out.scale(0.9D).add(0.0D, 0.3D, 0.0D));
+                return false;
             }
             rider.direction = -rider.direction;
             next = rider.f;
@@ -595,6 +672,12 @@ public class WebLineEntity extends Entity {
         tag.putDouble("Length", this.tetherLength);
         tag.putFloat("Fa", this.entityData.get(DATA_FA));
         tag.putFloat("Fb", this.entityData.get(DATA_FB));
+        if (this.blockA != null) {
+            tag.putLong("BlockA", this.blockA.asLong());
+        }
+        if (this.blockB != null) {
+            tag.putLong("BlockB", this.blockB.asLong());
+        }
         if (this.owner != null) {
             tag.putUUID("Owner", this.owner);
         }
@@ -619,6 +702,8 @@ public class WebLineEntity extends Entity {
         this.entityData.set(DATA_FA, tag.getFloat("Fa"));
         this.entityData.set(DATA_FB, tag.getFloat("Fb"));
         this.cost = tag.getFloat("Cost");
+        this.blockA = tag.contains("BlockA") ? BlockPos.of(tag.getLong("BlockA")) : null;
+        this.blockB = tag.contains("BlockB") ? BlockPos.of(tag.getLong("BlockB")) : null;
         this.age = tag.getInt("Age");
         this.tetherLength = tag.getDouble("Length");
         this.owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;

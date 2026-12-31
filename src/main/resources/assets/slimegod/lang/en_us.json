@@ -86,7 +86,7 @@
   "gui.slimegod.skill.cable": "Goo cable",
   "gui.slimegod.skill.cable.desc": "Your slime leaves a piece of itself as a cable between two points: walk on it, block passages, break falls or tie mobs.",
   "gui.slimegod.skill.cable.warning": "Learning it consumes the chain.",
-  "gui.slimegod.skill.cable.use": "Requires the web shooter. With the glove, Shift + right-click one point and then another (a block or another cable). To tie a peaceful mob, click it first. Each cable uses 10% health; right-click it up close to take it back. Climb steep cables with W and S. They last 5 minutes.",
+  "gui.slimegod.skill.cable.use": "Requires the web shooter. With the glove, Shift + right-click one point and then another (a block or another cable). To tie a peaceful mob, click it first. Each cable uses 10% health; right-click it up close to take it back. Climb steep cables with W and S. They last 5 minutes. A and D turn around the cable. Jump while it rebounds from a high fall to use it as a trampoline. Right-click a tied mob to free it.",
   "message.slimegod.cable.no_mass": "The slime does not have enough mass",
   "message.slimegod.cable.hostile": "You cannot tie that mob",
   "message.slimegod.cable.too_long": "The cable does not reach that far",

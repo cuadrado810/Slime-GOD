@@ -12,7 +12,7 @@ public class ModNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("14");
+        PayloadRegistrar registrar = event.registrar("15");
         // cliente -> servidor: el boton del inventario pide bajar el slime de la cabeza
         registrar.playToServer(DismountSlimePayload.TYPE, DismountSlimePayload.STREAM_CODEC, DismountSlimePayload::handle);
         // servidor -> cliente: quien lleva el slime en la cabeza
