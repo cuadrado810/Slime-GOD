@@ -467,6 +467,11 @@ public class WebLineEntity extends Entity {
         return -1.0D;
     }
 
+    private boolean nearGround(Vec3 p) {
+        return this.level().clip(new ClipContext(p.add(0.0D, -0.15D, 0.0D), p.add(0.0D, -2.5D, 0.0D),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS;
+    }
+
     /** true si otro cable quedaria atravesando el cuerpo al subirse a esa altura. */
     private boolean crowded(Entity entity, double y) {
         double reach = entity.getBbWidth() / 2.0D + RADIUS + 0.15D;
