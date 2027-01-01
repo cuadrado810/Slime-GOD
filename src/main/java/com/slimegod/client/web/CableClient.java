@@ -33,7 +33,7 @@ import java.util.List;
 public final class CableClient {
     private static final double RANGE = 64.0D;
     /** Mas cerca que esto, el clic derecho recupera el cable; mas lejos, la telababa se engancha a el. */
-    private static final double TAKE_REACH = 4.5D;
+    private static final double TAKE_REACH = 6.0D;
 
     /** Punto de un cable bajo la mira. */
     record Aim(WebLineEntity cable, double f, Vec3 point, double distance) {}
@@ -52,6 +52,8 @@ public final class CableClient {
     private static double climbF;
     private static Vec3 side = Vec3.ZERO;
     private static int cooldown;
+    /** Se pulso Salto mientras rebotaba: lanzar cuando el cable vuelva a subir. */
+    private static boolean wantsBoost;
     private static boolean wasJump;
 
     private CableClient() {}
@@ -74,7 +76,8 @@ public final class CableClient {
 
     static Aim aim(Player player, Vec3 eye, Vec3 look, double range) {
         Aim best = null;
-        for (WebLineEntity cable : nearby(player, Math.min(range, 48.0D))) {
+        // Los cables se buscan por su punto medio: hay que mirar lejos aunque el alcance sea corto.
+        for (WebLineEntity cable : nearby(player, 48.0D)) {
             int samples = Math.max(2, (int) Math.ceil(cable.a().distanceTo(cable.b()) / 0.2D));
             for (int i = 0; i <= samples; i++) {
                 double f = i / (double) samples;
@@ -82,7 +85,7 @@ public final class CableClient {
                 Vec3 to = point.subtract(eye);
                 double along = to.dot(look);
                 if (along > 0.0D && along < (best == null ? range : best.distance())
-                        && to.subtract(look.scale(along)).length() < 0.3D) {
+                        && to.subtract(look.scale(along)).length() < (along < 3.0D ? 0.45D : 0.3D)) {
                     best = new Aim(cable, f, point, along);
                 }
             }
@@ -125,14 +128,26 @@ public final class CableClient {
         if (cable != null) {
             limit = cable.distance();
         }
-        boolean hasFirst = first != null || firstCable != null || firstMob != null;
+        // Llevando un mob atado a la mano, este clic lo engancha.
+        if (!player.level().getEntitiesOfClass(WebLineEntity.class, player.getBoundingBox().inflate(72.0D),
+                c -> !c.isDying() && c.getHolderEntityId() == player.getId()).isEmpty()) {
+            cancel();
+            if (cable != null || hitBlock) {
+                send(CablePayload.FIX, glove.getId(), -1, Vec3.ZERO,
+                        cable != null ? cable.point() : block.getLocation(), -1, 0.0F,
+                        cable != null ? cable.cable().getId() : -1, cable != null ? (float) cable.f() : 0.0F);
+            }
+            return true;
+        }
+        boolean hasFirst = first != null || firstCable != null;
         Vec3 end = eye.add(look.scale(limit));
         EntityHitResult entity = hasFirst ? null : ProjectileUtil.getEntityHitResult(player, eye, end,
                 new AABB(eye, end).inflate(1.0D),
                 e -> e instanceof Mob && !(e instanceof SlimeGodEntity) && e.isAlive(), limit * limit);
         if (entity != null) {
-            firstMob = entity.getEntity();
-            firstStart = WebLineEntity.clientTicks;
+            cancel();
+            send(CablePayload.LASSO, glove.getId(), entity.getEntity().getId(), Vec3.ZERO, Vec3.ZERO,
+                    -1, 0.0F, -1, 0.0F);
         } else if (cable == null && !hitBlock) {
             cancel();
         } else if (!hasFirst) {
@@ -240,17 +255,29 @@ public final class CableClient {
         }
         Vec3 previous = new Vec3(player.xo, player.yo, player.zo);
         double speed = previous.y - player.getY();
-        // Trampolin: saltar mientras el cable rebota de una caida grande lanza mas alto.
-        if (riding >= 0 && jump && player.level().getEntity(riding) instanceof WebLineEntity bouncing) {
-            double boost = bouncing.bounceBoost();
-            if (boost > 0.0D) {
-                touch(bouncing, project(bouncing, player.position()), 0.0F);
+        // Trampolin: pulsando Salto mientras rebota, el cable te lanza al volver a subir.
+        if (riding >= 0 && player.level().getEntity(riding) instanceof WebLineEntity bouncing
+                && bouncing.bounceBoost() > 0.0D) {
+            double age = bouncing.bounceAge();
+            double half = bouncing.bounceHalf();
+            if (age >= 0.0D && age < half * 1.6D) {
+                wantsBoost |= jump;
                 Vec3 v = player.getDeltaMovement();
-                player.setDeltaMovement(v.x, boost, v.z);
-                player.setOnGround(false);
-                player.resetFallDistance();
-                riding = -1;
-                return;
+                if (wantsBoost && age >= half - 1.0D) {
+                    wantsBoost = false;
+                    touch(bouncing, project(bouncing, player.position()), 0.0F);
+                    player.setDeltaMovement(v.x * 1.4D, bouncing.bounceBoost(), v.z * 1.4D);
+                    player.setOnGround(false);
+                    player.resetFallDistance();
+                    player.playSound(net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 1.0F, 1.2F);
+                    riding = -1;
+                    return;
+                }
+                if (age < half) {   // el salto normal no te despega antes de tiempo
+                    player.setDeltaMovement(v.x, Math.min(0.0D, v.y), v.z);
+                }
+            } else {
+                wantsBoost = false;
             }
         }
         if (climbing == null && cooldown == 0 && (!player.onGround() || player.input.up)) {
@@ -281,6 +308,9 @@ public final class CableClient {
             if (f < 0.0D) {
                 continue;
             }
+            if (now >= 0) {
+                continue;
+            }
             now = cable.getId();
             float depth = was ? 0.0F : WebLineEntity.depthFor(speed, fall);
             if (depth > 0.0F) {
@@ -290,8 +320,7 @@ public final class CableClient {
                 touch(cable, f, depth);
             }
             player.resetFallDistance();
-            break;
-        }
+        }   // se revisan todos: uno te sostiene y los demas siguen cortando el paso
         riding = now;
     }
 

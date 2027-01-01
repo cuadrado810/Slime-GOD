@@ -2,6 +2,7 @@
   "required": false,
   "package": "com.slimegod.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": ["WalkNodeEvaluatorMixin"],
   "client": ["PlayerModelMixin"],
   "injectors": { "defaultRequire": 0 }
 }

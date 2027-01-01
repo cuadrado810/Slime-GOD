@@ -78,6 +78,68 @@ public final class CableManager {
         SlimeManager.saveSnapshot(slime);
     }
 
+    public static boolean wearsGlove(net.minecraft.world.entity.player.Player player) {
+        return !gloveSlimes(player).isEmpty();
+    }
+
+    private static java.util.List<SlimeGodEntity> gloveSlimes(net.minecraft.world.entity.player.Player player) {
+        return player.level().getEntitiesOfClass(SlimeGodEntity.class, player.getBoundingBox().inflate(96.0D),
+                s -> s.isOwnedBy(player) && !s.isDefeated() && s.getGlovePhase() == SlimeGodEntity.GLOVE_ON);
+    }
+
+    /** Devuelve vida al slime cuando el lazo se suelta solo. */
+    public static void refund(net.minecraft.world.entity.player.Player player, float amount) {
+        for (SlimeGodEntity slime : player.level().getEntitiesOfClass(SlimeGodEntity.class,
+                player.getBoundingBox().inflate(96.0D), s -> s.isOwnedBy(player) && !s.isDefeated())) {
+            slime.heal(amount);
+            return;
+        }
+    }
+
+    /** Primer Shift + clic sobre un mob: queda atado a tu mano. */
+    public static void lasso(ServerPlayer player, SlimeGodEntity slime, int mobId) {
+        if (!slime.isGloveReady() || !slime.hasSkill(SlimeSkill.WEB_CABLE)
+                || !(player.level().getEntity(mobId) instanceof Mob mob) || player.distanceTo(mob) > MAX_LENGTH) {
+            return;
+        }
+        if (!canTie(player, mob)) {
+            say(player, "hostile");
+            return;
+        }
+        float health = slime.getHealth();
+        if (health < 1.99F) {
+            say(player, "no_mass");
+            return;
+        }
+        float cost = Math.min(slime.getMaxHealth() * 0.1F, health - 1.0F);
+        WebLineEntity cable = ModEntities.WEB_LINE.get().create(player.serverLevel());
+        if (cable == null) {
+            return;
+        }
+        cable.setup(WebLineEntity.chest(mob), player.position().add(0.0D, 1.0D, 0.0D), slime.getColor(), player,
+                cost, mob, null, 0.0F, null, 0.0F);
+        cable.hold(player);
+        player.serverLevel().addFreshEntity(cable);
+        slime.setHealth(health - cost);
+        slime.playSound(SoundEvents.SLIME_ATTACK, 0.8F, 1.3F);
+        SlimeManager.saveSnapshot(slime);
+    }
+
+    /** Segundo Shift + clic: el lazo que llevas se engancha ahi. */
+    public static void fix(ServerPlayer player, CablePayload p) {
+        WebLineEntity onB = support(player, p.parentB());
+        float fb = Math.max(0.0F, Math.min(1.0F, p.fb()));
+        Vec3 b = onB != null ? onB.point(fb, 0.0F) : new Vec3(p.bx(), p.by(), p.bz());
+        if (player.position().distanceTo(b) > 72.0D) {
+            say(player, "too_long");
+            return;
+        }
+        for (WebLineEntity cable : player.serverLevel().getEntities(ModEntities.WEB_LINE.get(),
+                c -> !c.isDying() && player.getUUID().equals(c.getHolderId()))) {
+            cable.fix(b, onB, fb);
+        }
+    }
+
     /** Recuperar un cable propio: vuelve al slime la vida de ese y de todos los que colgaban de el. */
     public static void remove(ServerPlayer player, WebLineEntity cable) {
         if (cable.isDying() || !player.getUUID().equals(cable.getOwnerId())) {

@@ -172,3 +172,8 @@ Después: probar Fase 4; **Fase 5** (árbol de habilidades, especializaciones, t
 - Trepar sin deriva; A/D giran; Salto se lanza de espaldas. Trampolín tras caída alta. Clic derecho en mob atado lo suelta.
 - Se deshace si se rompe el bloque de apoyo (sin devolver vida). Curvatura según velocidad y altura, menor junto a los extremos.
 - Mobs saltan cables de hasta 1 bloque, no se quedan en cables bajos; animales siguen su comida sobre el cable.
+
+## 23. Cables v4 (entregado, SIN COMPILAR NI PROBAR)
+- Quitar cables desde cualquier punto (6 bloques). Lazo: mob atado a la mano hasta el segundo Shift + clic.
+- Varios cables forman barrera; cables altos cuentan como bloque para los caminos (`mixin/WalkNodeEvaluatorMixin`, `entity/WebPaths`).
+- Mobs con objetivo se bajan del cable. Trampolín: Salto durante el rebote lanza cuando el cable vuelve a subir.

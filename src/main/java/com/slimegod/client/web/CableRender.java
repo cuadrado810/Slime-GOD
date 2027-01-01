@@ -80,6 +80,10 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
         Vec3 a = tied != null ? tied.getPosition(partialTicks).add(0.0D, tied.getBbHeight() * 0.6D, 0.0D)
                 : cable.a(time);
         Vec3 b = cable.b(time);
+        boolean held = cable.getHolderEntityId() >= 0;
+        if (held && cable.level().getEntity(cable.getHolderEntityId()) instanceof Player holding) {
+            b = GloveRender.handPosition(holding, partialTicks);   // el lazo llega hasta tu mano
+        }
         int color = cable.getColor();
         int light = light(cable, a.lerp(b, 0.5D));
         float dissolve = cable.dissolveTime(partialTicks);
@@ -87,7 +91,7 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
         // Recien puesto: sale disparado desde la mano hasta el segundo punto.
         float shot = (cable.tickCount + partialTicks) / 5.0F;
         Vec3 flying = null;
-        if (shot < 1.0F && cable.level().getEntity(cable.getOwnerEntityId()) instanceof Player owner
+        if (!held && shot < 1.0F && cable.level().getEntity(cable.getOwnerEntityId()) instanceof Player owner
                 && GloveRender.gloveOf(owner, SlimeGodEntity.GLOVE_ON) != null) {
             flying = GloveRender.handPosition(owner, partialTicks).lerp(b, shot);
         }
@@ -117,7 +121,7 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
             } else {
                 blob(pose, buffer, color, a.subtract(origin), 5.0F, light);
             }
-            if (flying == null) {
+            if (flying == null && !held) {
                 splat(cable, pose, buffer, b, origin);
             }
         }

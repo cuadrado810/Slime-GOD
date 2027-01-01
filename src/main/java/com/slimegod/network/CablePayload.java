@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record CablePayload(int action, int id, int extra, float ax, float ay, float az,
                            float bx, float by, float bz, int parentA, float fa, int parentB, float fb)
         implements CustomPacketPayload {
-    public static final int PLACE = 0, REMOVE = 1, TOUCH = 2, UNTIE = 3;
+    public static final int PLACE = 0, REMOVE = 1, TOUCH = 2, UNTIE = 3, LASSO = 4, FIX = 5;
 
     public static final CustomPacketPayload.Type<CablePayload> TYPE =
             new CustomPacketPayload.Type<>(SlimeGodMod.id("cable"));
@@ -54,6 +54,12 @@ public record CablePayload(int action, int id, int extra, float ax, float ay, fl
                 if (player.level().getEntity(p.id) instanceof SlimeGodEntity slime && slime.isOwnedBy(player)) {
                     CableManager.place(player, slime, p);
                 }
+            } else if (p.action == LASSO) {
+                if (player.level().getEntity(p.id) instanceof SlimeGodEntity slime && slime.isOwnedBy(player)) {
+                    CableManager.lasso(player, slime, p.extra);
+                }
+            } else if (p.action == FIX) {
+                CableManager.fix(player, p);
             } else if (p.action == UNTIE) {
                 if (player.level().getEntity(p.id) instanceof net.minecraft.world.entity.Mob mob
                         && player.distanceTo(mob) <= 16.0F) {

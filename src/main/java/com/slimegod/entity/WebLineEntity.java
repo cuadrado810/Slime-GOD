@@ -1,5 +1,6 @@
 package com.slimegod.entity;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.animal.Animal;
@@ -57,6 +58,8 @@ public class WebLineEntity extends Entity {
     private static final EntityDataAccessor<Float> DATA_HIT_AT = decimal();
     private static final EntityDataAccessor<Float> DATA_HIT_DEPTH = decimal();
     private static final EntityDataAccessor<Integer> DATA_HIT_SEQ = integer();
+    /** Id del jugador que sujeta el lazo, o -1 si el cable esta fijo. */
+    private static final EntityDataAccessor<Integer> DATA_HOLDER = integer();
     private static final EntityDataAccessor<Boolean> DATA_DYING =
             SynchedEntityData.defineId(WebLineEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -72,7 +75,8 @@ public class WebLineEntity extends Entity {
         return SynchedEntityData.defineId(WebLineEntity.class, EntityDataSerializers.FLOAT);
     }
 
-    private UUID owner, mob, parentA, parentB;
+    private UUID owner, mob, parentA, parentB, holder;
+    private final LongOpenHashSet cells = new LongOpenHashSet();
     /** Bloques en los que esta pegado cada extremo (null si no es un bloque). */
     private BlockPos blockA, blockB;
     private double tetherLength;
@@ -113,6 +117,7 @@ public class WebLineEntity extends Entity {
         builder.define(DATA_HIT_DEPTH, 0.0F);
         builder.define(DATA_HIT_SEQ, 0);
         builder.define(DATA_DYING, false);
+        builder.define(DATA_HOLDER, -1);
     }
 
     public void setup(Vec3 a, Vec3 b, int color, Player player, float cost, Mob tied,
@@ -288,23 +293,59 @@ public class WebLineEntity extends Entity {
             return 0.0D;
         }
         double t = this.now() - this.hitStart + partialTicks;
-        double half = 9.0D + this.hitDepth * 0.8D;
+        double half = this.bounceHalf();
         if (t <= 0.0D || t > half * 6.0D) {
             return 0.0D;
         }
         double at = this.hitAt;
         double shape = Math.sin((f < at ? f / at : (1.0D - f) / (1.0D - at)) * Math.PI / 2.0D);
-        return -this.hitDepth * Math.exp(-t / (half * 1.4D)) * Math.sin(t * Math.PI / half) * shape;
+        return -this.hitDepth * Math.exp(-t / (half * 2.4D)) * Math.sin(t * Math.PI / half) * shape;
     }
 
-    /** Impulso extra al saltar mientras rebota de una caida grande; 0 si no toca. */
+    /** Ticks desde el ultimo golpe, o -1. */
+    public double bounceAge() {
+        return this.hitStart < 0L ? -1.0D : this.now() - this.hitStart;
+    }
+
+    /** Ticks que tarda en hundirse y volver a la altura inicial. */
+    public double bounceHalf() {
+        return 7.0D + this.hitDepth * 0.55D;
+    }
+
+    /** Fuerza del lanzamiento de trampolin, o 0 si la caida no fue grande. */
     public double bounceBoost() {
-        if (this.hitStart < 0L || this.hitDepth < 3.0F) {
-            return 0.0D;
+        return this.hitDepth < 2.0F ? 0.0D : Math.min(3.2D, 0.6D + this.hitDepth * 0.14D);
+    }
+
+    public int getHolderEntityId() {
+        return this.entityData.get(DATA_HOLDER);
+    }
+
+    public UUID getHolderId() {
+        return this.holder;
+    }
+
+    /** El mob queda sujeto a la mano del jugador. */
+    public void hold(Player player) {
+        this.holder = player.getUUID();
+        this.entityData.set(DATA_HOLDER, player.getId());
+    }
+
+    /** Engancha el lazo en un punto fijo. */
+    public void fix(Vec3 point, WebLineEntity onB, float fb) {
+        this.holder = null;
+        this.entityData.set(DATA_HOLDER, -1);
+        this.entityData.set(DATA_B, point.toVector3f());
+        this.blockB = onB == null ? this.supportAt(point) : null;
+        if (onB != null) {
+            this.parentB = onB.getUUID();
+            this.entityData.set(DATA_PARENT_B, onB.getId());
+            this.entityData.set(DATA_FB, fb);
         }
-        double t = this.now() - this.hitStart;
-        double half = 9.0D + this.hitDepth * 0.8D;
-        return t > half * 0.25D && t < half * 2.2D ? Math.min(2.4D, 0.4D + this.hitDepth * 0.11D) : 0.0D;
+        Entity tied = this.tied();
+        if (tied != null) {
+            this.tetherLength = Math.max(1.0D, chest(tied).distanceTo(point));
+        }
     }
 
     public UUID getMobId() {
@@ -389,7 +430,7 @@ public class WebLineEntity extends Entity {
                     wall = p;
                 }
             } else if (walkable && here && !riding && entity.onGround() && top > pos.y + 0.01D
-                    && top <= pos.y + STEP && top > standY) {
+                    && top <= pos.y + STEP && top > standY && !this.crowded(entity, top)) {
                 standY = top;
                 standF = f;
             }
@@ -402,21 +443,78 @@ public class WebLineEntity extends Entity {
             return standF;
         }
         if (wall != null) {
+            // Se empuja perpendicular al cable, hacia el lado del que venia.
+            Vec3 line = b.subtract(a).multiply(1.0D, 0.0D, 1.0D);
+            line = line.lengthSqr() < 1.0E-4D ? Vec3.ZERO : line.normalize();
             Vec3 side = new Vec3(previous.x - wall.x, 0.0D, previous.z - wall.z);
-            side = side.lengthSqr() < 1.0E-6D ? new Vec3(1.0D, 0.0D, 0.0D) : side.normalize();
-            entity.setPos(wall.x + side.x * (reach + 0.02D), pos.y, wall.z + side.z * (reach + 0.02D));
-            Vec3 v = entity.getDeltaMovement();
-            double into = v.x * side.x + v.z * side.z;
-            if (into < 0.0D) {
-                entity.setDeltaMovement(v.x - side.x * into, v.y, v.z - side.z * into);
+            side = side.subtract(line.scale(side.dot(line)));
+            if (side.lengthSqr() < 1.0E-6D) {
+                side = new Vec3(-mx, 0.0D, -mz);
+                side = side.subtract(line.scale(side.dot(line)));
+            }
+            side = side.lengthSqr() < 1.0E-8D ? new Vec3(1.0D, 0.0D, 0.0D) : side.normalize();
+            double depth = (pos.x - wall.x) * side.x + (pos.z - wall.z) * side.z;
+            double push = reach + 0.02D - depth;
+            if (push > 0.0D) {
+                entity.setPos(entity.getX() + side.x * push, entity.getY(), entity.getZ() + side.z * push);
+                Vec3 v = entity.getDeltaMovement();
+                double into = v.x * side.x + v.z * side.z;
+                if (into < 0.0D) {
+                    entity.setDeltaMovement(v.x - side.x * into, v.y, v.z - side.z * into);
+                }
             }
         }
         return -1.0D;
     }
 
-    private boolean nearGround(Vec3 p) {
-        return this.level().clip(new ClipContext(p.add(0.0D, -0.15D, 0.0D), p.add(0.0D, -1.4D, 0.0D),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS;
+    /** true si otro cable quedaria atravesando el cuerpo al subirse a esa altura. */
+    private boolean crowded(Entity entity, double y) {
+        double reach = entity.getBbWidth() / 2.0D + RADIUS + 0.15D;
+        for (WebLineEntity other : this.level().getEntitiesOfClass(WebLineEntity.class,
+                entity.getBoundingBox().inflate(48.0D), c -> c != this && !c.isDying() && !c.isTether())) {
+            int samples = Math.max(2, (int) Math.ceil(other.a().distanceTo(other.b()) / 0.2D));
+            for (int i = 0; i <= samples; i++) {
+                Vec3 p = other.point(i / (double) samples, 0.0F);
+                if (Math.abs(entity.getX() - p.x) <= reach && Math.abs(entity.getZ() - p.z) <= reach
+                        && p.y > y + 0.25D && p.y < y + entity.getBbHeight()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Apunta las casillas que los mobs deben rodear (las que no pueden saltar). */
+    private void updatePaths() {
+        LongOpenHashSet next = new LongOpenHashSet();
+        if (!this.isDying() && !this.isTether()) {
+            Vec3 a = this.a();
+            Vec3 b = this.b();
+            int samples = Math.max(2, (int) Math.ceil(a.distanceTo(b) / 0.3D));
+            for (int i = 0; i <= samples; i++) {
+                Vec3 p = a.lerp(b, i / (double) samples);
+                var hit = this.level().clip(new ClipContext(p.add(0.0D, -0.15D, 0.0D), p.add(0.0D, -4.0D, 0.0D),
+                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+                if (hit.getType() != HitResult.Type.MISS && p.y - hit.getLocation().y > 1.3D) {
+                    next.add(BlockPos.asLong((int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z)));
+                }
+            }
+        }
+        if (!next.equals(this.cells)) {
+            WebPaths.add(this.level(), this.cells, -1);
+            WebPaths.add(this.level(), next, 1);
+            this.cells.clear();
+            this.cells.addAll(next);
+        }
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (!this.level().isClientSide && !this.cells.isEmpty()) {
+            WebPaths.add(this.level(), this.cells, -1);
+            this.cells.clear();
+        }
+        super.remove(reason);
     }
 
     // ------------------------------------------------------------------ servidor
@@ -443,6 +541,7 @@ public class WebLineEntity extends Entity {
     public void dissolve() {
         for (WebLineEntity cable : this.chain()) {
             cable.entityData.set(DATA_DYING, true);
+            cable.updatePaths();
         }
     }
 
@@ -485,6 +584,9 @@ public class WebLineEntity extends Entity {
                 || this.age % 5 == 0 && (this.lost(this.blockA) || this.lost(this.blockB))) {
             this.dissolve();
             return;
+        }
+        if (this.age % 20 == 1) {
+            this.updatePaths();
         }
         if (this.mob != null) {
             this.tickTether();
@@ -541,6 +643,18 @@ public class WebLineEntity extends Entity {
         Vec3 a = this.a();
         Vec3 b = this.b();
         double length = Math.max(0.5D, a.distanceTo(b));
+        // Persiguiendo a alguien que no esta sobre el cable: salta hacia el si hay suelo a poca altura.
+        LivingEntity prey = mob.getTarget();
+        if (prey != null && this.level().clip(new ClipContext(mob.position(), mob.position().add(0.0D, -6.0D, 0.0D),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) {
+            Vec3 along = b.subtract(a);
+            double f = Math.max(0.0D, Math.min(1.0D, prey.position().subtract(a).dot(along) / along.lengthSqr()));
+            Vec3 side = prey.position().subtract(a.lerp(b, f)).multiply(1.0D, 0.0D, 1.0D);
+            if (side.length() > 0.8D) {
+                mob.move(MoverType.SELF, side.normalize().scale(0.9D).add(0.0D, 0.35D, 0.0D));
+                return false;
+            }
+        }
         double speed = mob instanceof SlimeGodEntity ? 0.14D : 0.07D;
         Entity goal = mob.getTarget();
         if (goal == null && mob instanceof TamableAnimal pet && pet.getOwner() != null
@@ -605,7 +719,21 @@ public class WebLineEntity extends Entity {
         }
         this.entityData.set(DATA_MOB, tied.getId());
         this.entityData.set(DATA_A, chest(tied).toVector3f());
-        Vec3 out = chest(tied).subtract(this.b());
+        Vec3 anchor = this.b();
+        if (this.holder != null) {
+            Player player = this.level().getPlayerByUUID(this.holder);
+            if (player == null || !com.slimegod.manager.CableManager.wearsGlove(player)) {
+                if (player != null) {
+                    com.slimegod.manager.CableManager.refund(player, this.cost);
+                }
+                this.dissolve();
+                return;
+            }
+            anchor = player.position().add(0.0D, 1.0D, 0.0D);
+            this.entityData.set(DATA_B, anchor.toVector3f());
+            this.tetherLength = Math.max(3.0D, this.tetherLength - 0.15D);   // lo vas acercando
+        }
+        Vec3 out = chest(tied).subtract(anchor);
         double distance = out.length();
         if (distance < this.tetherLength) {
             return;   // cuerda floja: cae como cualquiera
@@ -628,6 +756,10 @@ public class WebLineEntity extends Entity {
         if (!tied.onGround()) {
             velocity = velocity.scale(velocity.length() > 0.35D ? 0.995D : 0.9D);
             tied.resetFallDistance();
+        }
+        if (tied.onGround() && distance - this.tetherLength > 0.4D) {   // arrastrado: saltito para salvar escalones
+            velocity = new Vec3(velocity.x, Math.max(velocity.y, 0.22D), velocity.z);
+            tied.getNavigation().stop();
         }
         tied.setDeltaMovement(velocity);
         tied.hasImpulse = true;
