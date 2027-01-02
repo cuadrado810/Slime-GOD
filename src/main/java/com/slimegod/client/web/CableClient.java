@@ -324,6 +324,23 @@ public final class CableClient {
         riding = now;
     }
 
+    /** Distancia entre el cuerpo (puesto en "at") y el cable mas cercano que no sea el que se trepa. */
+    private static double clearance(Player player, WebLineEntity own, Vec3 at) {
+        double best = 10.0D;
+        for (WebLineEntity other : nearby(player, 48.0D)) {
+            if (other == own) {
+                continue;
+            }
+            int samples = Math.max(2, (int) Math.ceil(other.a().distanceTo(other.b()) / 0.15D));
+            for (int i = 0; i <= samples; i++) {
+                Vec3 p = other.point(i / (double) samples, 0.0F);
+                double y = Math.max(at.y + 0.1D, Math.min(at.y + 1.7D, p.y));
+                best = Math.min(best, p.distanceTo(new Vec3(at.x, y, at.z)));
+            }
+        }
+        return best;
+    }
+
     /** Direccion del cable, siempre hacia arriba. */
     private static Vec3 upAlong(WebLineEntity cable) {
         Vec3 d = cable.b().subtract(cable.a()).normalize();
@@ -356,6 +373,7 @@ public final class CableClient {
             return;
         }
         int turn = player.input.left ? -1 : player.input.right ? 1 : 0;
+        Vec3 sideBefore = side;
         if (turn != 0) {
             Vec3 axis = upAlong(cable);
             double angle = turn * 0.13D;
@@ -379,8 +397,28 @@ public final class CableClient {
             cooldown = 10;
             return;
         }
-        climbF = next;   // la altura se guarda: recalcularla hacia que subiera o bajara solo
-        Vec3 target = cable.point(next, 0.0F).add(side.scale(0.35D)).add(0.0D, -1.1D, 0.0D);
+        // Se prueba a girar y avanzar; si otro cable lo impide, solo una de las dos cosas, o ninguna.
+        Vec3 turned = side;
+        double before = clearance(player, cable, player.position());
+        double[][] options = {{1, next}, {0, next}, {1, climbF}};
+        Vec3 target = null;
+        for (double[] option : options) {
+            Vec3 tried = option[0] == 1 ? turned : sideBefore;
+            Vec3 spot = cable.point(option[1], 0.0F).add(tried.scale(0.35D)).add(0.0D, -1.1D, 0.0D);
+            double room = clearance(player, cable, spot);
+            if (room >= 0.3D || room >= before - 1.0E-3D) {
+                side = tried;
+                climbF = option[1];   // la altura se guarda: recalcularla hacia que subiera o bajara solo
+                target = spot;
+                break;
+            }
+        }
+        if (target == null) {
+            side = sideBefore;
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            return;
+        }
         player.move(MoverType.SELF, target.subtract(player.position()));
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();

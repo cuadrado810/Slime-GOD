@@ -85,7 +85,7 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
             b = GloveRender.handPosition(holding, partialTicks);   // el lazo llega hasta tu mano
         }
         int color = cable.getColor();
-        int light = light(cable, a.lerp(b, 0.5D));
+        int light = light(cable, a);
         float dissolve = cable.dissolveTime(partialTicks);
 
         // Recien puesto: sale disparado desde la mano hasta el segundo punto.
@@ -102,6 +102,7 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
             double f = i / (double) segments;
             Vec3 p = a.lerp(flying != null ? flying : b, f)
                     .add(0.0D, tied == null ? cable.offset(f, time) : 0.0D, 0.0D).subtract(origin);
+            light = lightUnlessBuried(cable, p.add(origin), light);
             float k = dissolve < 0.0F ? 0.0F : dissolve - (i * 37 % 11) * 0.5F;
             if (k <= 0.0F) {
                 strand(pose, buffer, color, previous, p, i, 2.4F, light);
@@ -128,6 +129,12 @@ public class CableRender extends EntityRenderer<WebLineEntity> {
         if (flying != null) {
             blob(pose, buffer, color, flying.subtract(origin), 4.0F, light);
         }
+    }
+
+    /** Dentro de un bloque no hay luz (se veria negro): se queda con la del trozo anterior. */
+    private static int lightUnlessBuried(WebLineEntity cable, Vec3 at, int previous) {
+        var pos = net.minecraft.core.BlockPos.containing(at);
+        return cable.level().getBlockState(pos).isSolidRender(cable.level(), pos) ? previous : light(cable, at);
     }
 
     private static int light(WebLineEntity cable, Vec3 at) {
